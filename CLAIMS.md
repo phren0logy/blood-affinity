@@ -163,3 +163,19 @@ F32 types and declared payload coverage. No weight bytes were read.
 The synthetic composition test in [attention tests](affinity/attention_tests.blood)
 writes (2,2) and (4,6), averages to (3,4), rotates and normalizes to
 (0.8,−0.6). This exercises wiring only. Full layer and model parity remain open.
+
+## Observed · Miniature full-attention layer
+
+Blood 0.0.26, [layer](affinity/layer.blood) blob
+`ad344e71c902e088938ad59538dfd3886cb09dba`,
+[tests](affinity/layer_tests.blood) blob
+`364797bc712368ade9365df3169d07dbc8a7dbcc`.
+For inputs (1,±1), zero queries, keys and gate logits, unit gains and
+identity remaining matrices, an independent Blood f64 calculation on Strix
+gave attention residuals (1 + 0.5/√1.000001, ±1). Divide each by its RMS
+with epsilon 1e−6 inside the root to obtain p, add p² sigmoid(p) to the
+residual and normalize. Compare both residual stages and final vectors to
+absolute tolerance 1e−6 for f32 rounding on these small values. A second
+antipodal case exercises nonzero logits and asymmetric gates. Other examples
+check norm offsets, malformed shapes and a 31 versus 32 byte operation limit.
+These are invented examples without learned weights.

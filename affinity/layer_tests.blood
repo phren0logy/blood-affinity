@@ -1,0 +1,81 @@
+namespace affinity
+
+priv fn identity_pair() -> Matrix fails { MatrixError } {
+    Matrix.from_vec(2, 2, [1.0,0.0,0.0,1.0], 16)?
+}
+
+priv fn mini_layer() -> FullLayer fails { MatrixError } {
+    let zero = Matrix.from_vec(1, 2, [0.0,0.0], 8)?
+    FullLayer {
+        pre: zero.clone(), post: zero.clone(), query_norm: zero.clone(), key_norm: move zero,
+        query_gate: Matrix.from_vec(4, 2, Vec.filled(8, 0.0), 32)?,
+        key: Matrix.from_vec(2, 2, Vec.filled(4, 0.0), 16)?,
+        value: identity_pair()?, output: identity_pair()?,
+        gate: identity_pair()?, up: identity_pair()?, down: identity_pair()?
+    }
+}
+
+test "reject malformed packed head and residual widths and preserve hidden input" {
+    let layer = mini_layer()?
+    let input = identity_pair()?
+    assert (try apply_layer(layer, input, 31)) is .Err(.OverBudget)
+    layer.query_gate = identity_pair()?
+    assert (try apply_layer(layer, input, 32)) is .Err(.InvalidShape)
+    let bad = mini_layer()?
+    bad.down = Matrix.from_vec(1, 2, [1.0,1.0], 8)?
+    assert (try apply_layer(bad, input, 32)) is .Err(.InvalidShape)
+    assert input.values() == identity_pair()?.values()
+}
+
+test "nonzero learned norm offsets scale each channel independently" {
+    let x = Matrix.from_vec(1, 2, [1.0,-1.0], 8)?
+    let scale = Matrix.from_vec(1, 2, [1.0,-1.0], 8)?
+    let norm = rms(x, scale, 8)?
+    assert (norm.values()[0].to_f64() - 1.99999900000075).abs() < 0.0000001
+    assert norm.values()[1] == 0.0
+}
+
+priv fn close_rows(actual: Matrix, expected: [f64]) -> bool {
+    if actual.values().len() != expected.len() { return false }
+    for i in 0..expected.len() {
+        if (actual.values()[i].to_f64() - expected[i]).abs() > 0.000001 { return false }
+    }
+    true
+}
+
+test "two token miniature layer agrees with independent f64 residuals and embeddings" {
+    let input = Matrix.from_vec(2, 2, [1.0,1.0,1.0,-1.0], 16)?
+    let layer = mini_layer()?
+    let attention = mix(layer, input, 32)?
+    let h: Vec<f64> = [1.4999997500001876,1.0,1.4999997500001876,-1.0]
+    assert close_rows(attention, h)
+    let hidden = apply_layer(layer, input, 32)?
+    let y: Vec<f64> = [2.5583343089410633,1.4225484489274107,2.5583343089410633,-0.8071640702292132]
+    assert close_rows(hidden, y)
+    let info = Metadata {
+        role: .Document, positions: [0,1], truncated: false,
+        model_revision: "toy-layer-1", space_id: "mini-layer-v1"
+    }
+    let e = project(hidden, identity_pair()?, move info, 32)?
+    let expected: Vec<f64> = [0.8739756977905854,0.48596962834261476,0.9536608773614651,-0.3008835837830981]
+    assert close_rows(e.matrix(), expected)
+}
+
+test "opposite inputs distinguish packed query and output gate halves" {
+    let layer = mini_layer()?
+    layer.key = identity_pair()?
+    layer.query_gate = Matrix.from_vec(4, 2, [1.0,0.0,0.0,1.0, 0.0,1.0,0.0,-1.0], 32)?
+    let input = Matrix.from_vec(2, 2, [1.0,1.0,-1.0,-1.0], 16)?
+    let mixed = mix(layer, input, 32)?
+    // Antipodal keys give logits +a and -a. Their weight difference is tanh(a).
+    let eps: f64 = 0.000001
+    let v = 1.0 / (1.0 + eps).sqrt()
+    let two: f64 = 2.0
+    let a = two.sqrt() / (1.0 + eps * (1.0 + eps))
+    let ratio = (2.0 * a).exp()
+    let magnitude = v * (ratio - 1.0) / (ratio + 1.0)
+    let high = 1.0 + magnitude / (1.0 + (-v).exp())
+    let low = 1.0 + magnitude / (1.0 + v.exp())
+    let expected: Vec<f64> = [high, low, -low, -high]
+    assert close_rows(mixed, expected)
+}

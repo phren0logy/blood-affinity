@@ -1,0 +1,104 @@
+namespace affinity
+
+/// Single unpadded head. Query projection rows are [query; gate].
+priv struct FullLayer {
+    priv pre: Matrix
+    priv query_gate: Matrix
+    priv key: Matrix
+    priv value: Matrix
+    priv query_norm: Matrix
+    priv key_norm: Matrix
+    priv output: Matrix
+    priv post: Matrix
+    priv gate: Matrix
+    priv up: Matrix
+    priv down: Matrix
+}
+
+priv fn rms(input: Matrix, offset: Matrix, limit: u64) -> Matrix fails { MatrixError } {
+    if offset.rows() != 1 || offset.width() != input.width() { fail .InvalidShape }
+    let count = input.values().len()
+    check_buffers(count, 0, limit)?
+    let values: Vec<f32> = Vec.with_capacity(count)
+    for i in 0..input.rows() {
+        let row = input.row(i)?
+        let divisor = (dot_product(row, row) / row.len().to_f64() + 0.000001).sqrt()
+        for j in 0..row.len() {
+            values.push((row[j].to_f64() / divisor * (1.0 + offset.values()[j].to_f64())).to_f32())
+        }
+    }
+    Matrix.from_vec(input.rows(), input.width(), move values, limit)?
+}
+
+priv fn dense(input: Matrix, weights: Matrix, limit: u64) -> Matrix fails { MatrixError } {
+    if weights.width() != input.width() { fail .InvalidShape }
+    let count = element_count(input.rows(), weights.rows()) ?? { fail .ByteOverflow }
+    check_buffers(count, 0, limit)?
+    let values: Vec<f32> = Vec.with_capacity(count)
+    for i in 0..input.rows() {
+        let row = input.row(i)?
+        for j in 0..weights.rows() {
+            values.push(dot_product(row, weights.row(j)?).to_f32())
+        }
+    }
+    Matrix.from_vec(input.rows(), weights.rows(), move values, limit)?
+}
+
+priv fn residual(input: Matrix, move update: Matrix) -> Matrix fails { MatrixError } {
+    if input.rows() != update.rows() || input.width() != update.width() { fail .InvalidShape }
+    for i in 0..input.values.len() {
+        let x = input.values[i] + update.values[i]
+        if !x.is_finite() { fail .Nonfinite }
+        update.values[i] = x
+    }
+    move update
+}
+
+priv fn sigmoid(x: f64) -> f64 {
+    if x >= 0.0 { return 1.0 / (1.0 + (-x).exp()) }
+    let e = x.exp()
+    e / (1.0 + e)
+}
+
+priv fn feed_forward(layer: FullLayer, input: Matrix, limit: u64) -> Matrix fails { MatrixError } {
+    let norm = rms(input, layer.post, limit)?
+    let gate = dense(norm, layer.gate, limit)?
+    let up = dense(norm, layer.up, limit)?
+    if gate.width() != up.width() { fail .InvalidShape }
+    for i in 0..gate.values.len() {
+        let g = gate.values[i].to_f64()
+        let value = (g * sigmoid(g) * up.values[i].to_f64()).to_f32()
+        if !value.is_finite() { fail .Nonfinite }
+        up.values[i] = value
+    }
+    residual(input, dense(up, layer.down, limit)?)?
+}
+
+priv fn mix(layer: FullLayer, input: Matrix, limit: u64) -> Matrix fails { MatrixError } {
+    let norm = rms(input, layer.pre, limit)?
+    let width = layer.key.rows()
+    if layer.query_gate.rows() != 2 * width || layer.value.rows() != width { fail .InvalidShape }
+    let packed = dense(norm, layer.query_gate, limit)?
+    let query: Vec<f32> = Vec.with_capacity(packed.values.len() / 2)
+    for i in 0..input.rows() {
+        let row = packed.row(i)?
+        for j in 0..width { query.push(row[j]) }
+    }
+    let q = rms(Matrix.from_vec(input.rows(), width, move query, limit)?, layer.query_norm, limit)?
+    let k = rms(dense(norm, layer.key, limit)?, layer.key_norm, limit)?
+    let v = dense(norm, layer.value, limit)?
+    let mixed = full_attention(q, k, v, limit)?
+    for i in 0..input.rows() {
+        let row = packed.row(i)?
+        for j in 0..width {
+            let index = i * width + j
+            mixed.values[index] = (mixed.values[index].to_f64() * sigmoid(row[width + j].to_f64())).to_f32()
+        }
+    }
+    residual(input, dense(mixed, layer.output, limit)?)?
+}
+
+priv fn apply_layer(layer: FullLayer, input: Matrix, limit: u64) -> Matrix fails { MatrixError } {
+    let attention = mix(layer, input, limit)?
+    feed_forward(layer, attention, limit)?
+}

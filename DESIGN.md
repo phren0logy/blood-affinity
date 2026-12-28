@@ -284,3 +284,15 @@ uses the retained positions for x!y. Restoring the masked row changes the
 score from −1 to +1. Avidity owns moving those positions into Metadata
 after assertions. Keep a single borrowed TokenView and independent consumer
 validation because callers can construct views outside Affinity.
+
+## Miniature layer
+
+The private [single-head layer](affinity/layer.blood) consumes checked
+matrices. It applies offset RMSNorm, packed query and output gate projection,
+key and value projection, query and key normalization, full attention,
+sigmoid gating, output projection and a residual. A second offset RMSNorm
+feeds SwiGLU and the second residual. The existing project function handles
+final row selection and normalization. Keep all input rows until mixing ends.
+The byte limit applies per matrix operation, including attention scratch,
+and excludes other live matrices. The miniature uses no rotary dimensions.
+Grouped heads, rotary encoding and the full hybrid stack remain open.
