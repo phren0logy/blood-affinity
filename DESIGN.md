@@ -4,17 +4,23 @@ Can a Blood library encode a query and a passage locally with reproducible
 token vectors? Start with Perplexity Late 0.6B on CPU. Keep the experiment
 independent of a search index, application database and model service.
 
-## Boundaries
+## Inference and reranking
 
 | Owner | Responsibility |
 | --- | --- |
-| Fibril | Select authorized passages, retain source identities, recheck access and present evidence |
-| Avidity | Lexical retrieval, MaxSim, ranking, tie-breaking and retrieval evaluation |
-| Affinity | Validate model assets, tokenize by role, execute the model and return token vectors |
+| Fibril | Authorize passages, retain source identities, recheck access and freshness, paginate and present results. |
+| Avidity | Retrieve lexical matches, select candidates within the authorized set, compute similarity and MaxSim, rerank, break ties and evaluate relevance. |
+| Affinity | Validate and load models, tokenize inputs, run inference, produce embeddings and validate numerical accuracy. Any hardware acceleration belongs here. |
 
-Avidity can exercise MaxSim with invented vectors while Affinity works on
-numerical correctness. Keep the lexical path usable without Affinity or
-weights. Agree on exported Blood types with Avidity before integration.
+For example, Fibril can supply 25 authorized passages and display five.
+Avidity ranks the candidate pool before applying the display limit. It can
+score token vectors from Affinity or another compatible producer. Lexical
+search works without a model or an Affinity dependency.
+
+If we add a cross-encoder, Affinity will return a model score for each
+query–passage pair it receives. Avidity will decide which pairs to score,
+how to combine those scores with other signals and how to order the results.
+Cross-encoder inference and hybrid score fusion are future work.
 
 ## Embedding contract v1
 
