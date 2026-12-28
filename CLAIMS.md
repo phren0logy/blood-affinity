@@ -115,7 +115,7 @@ decomposed Unicode, truncation direction and reference mask parity remain open.
 ## Observed · Scalar projection
 
 Blood 0.0.26, [projection](affinity/projection.blood) blob
-`f34063d26ad468c6652971f851753e153b829236`,
+`e88dce601e92fcd658fc88ce911bbc0f7bc95c36`,
 [tests](affinity/projection_tests.blood) blob
 `d9c33393908b466f7fe5d0b6a9f26ca73c872e56`.
 For finite matrices and valid retained positions, compute each weight-row
@@ -267,9 +267,9 @@ rejection, borrowing and ranking. No learned semantic result is implied.
 ## Observed · Serialized stack loading
 
 Blood 0.0.26, [stack](affinity/stack.blood) blob
-`0950fee7a1bb0d1cd3c5276b2d11fe163385eaa2`,
+`7edfbb442b95ae280e2af4a52348434a48be4da0`,
 [tests](affinity/stack_tests.blood) blob
-`a91180187a38bfeca8aac1901207f869129e3338`.
+`aa5fe3969d49329c952f2622a83469a062c4cd04`.
 The [inventory](affinity/inventory.blood) blob
 `13fff77e47f647d310c4c6cf20fdec706c810974` now serves both the pinned loader
 and the header probe. The probe passed again on bounded metadata only.
@@ -283,3 +283,23 @@ row. Assert both stages and final directions within 1e−6. Check 23 versus
 NaN and rejection of an empty inventory. The caller owns the memory budget
 for whole files and concurrent buffers. Trained 12-layer execution and
 model parity remain unverified.
+
+## Observed · Twelve synthetic layers
+
+The [stack tests](affinity/stack_tests.blood) above also exercise six
+delta/full pairs on (1,1), (1,−1) and (2,1). Claude Sonnet 5.6 on Strix
+computed the frozen expectations independently in Blood 0.0.26 f64
+from the equations in [DESIGN.md](DESIGN.md#synthetic-depth-check).
+The debug and release runs agreed. Reference source SHA-256 was
+`0efddaef42777953fc3ac8c977ac2978f3e7ad7036aef436369f3b364bc31c8d`.
+The source ran in disposable scratch. The expected values are in the tests.
+
+Require absolute error below 1e−5 for residuals after layers 6 and 12
+and at most 1e−6 after normalization, allowing accumulated f32 rounding
+at these scales. Both retained rows match their unfiltered counterparts
+exactly. Reversing each pair in run_stack in a disposable checkout failed
+the final query-vector assertion on native Blood. Removing the final
+attention output weight fails even for a single retained token. Invalid
+retention fails before the lookup budget check. This covers depth and
+order at width two with repeated weights, uniform attention and zero MLPs.
+It does not establish trained-model parity or a general error bound.

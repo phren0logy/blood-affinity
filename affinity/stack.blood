@@ -73,6 +73,7 @@ priv fn run_layer(stack: Stack, i: u64, input: Matrix, limit: u64) -> Matrix fai
 }
 
 priv fn run_stack(stack: Stack, ids: [u64], move info: Metadata, limit: u64) -> Embedding fails { TensorError, MatrixError, GateError, EmbeddingError, ProjectionError } {
+    check_selection(info, ids.len())?
     let hidden = token_rows(stack.base, ids, limit)?
     for i in 0..stack.layers { hidden = run_layer(stack, i, hidden, limit)? }
     let gain = weight(stack.base, "language_model.norm.weight", 1, limit)?

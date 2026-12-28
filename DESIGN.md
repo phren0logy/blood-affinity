@@ -99,11 +99,9 @@ The future model loader must check the pinned configuration.
 
 ## Next thread
 
-1. **Local assets.** Pin a model revision and inventory its configuration,
-   tokenizer and required tensors. Evaluate first-party Blood packages before
-   implementing helpers. Read tiny invented SafeTensors fixtures first.
-   Validate lengths, offsets, overlaps, shapes, dtypes and required keys
-   before exposing any tensor. Keep actual weights outside the checkout.
+1. **Local assets.** The pinned inventory and bounded header probe now agree.
+   Verify the complete payload hashes and configuration before any trained
+   comparison. Keep actual weights outside the checkout.
 2. **Tokenizer.** Compare exact IDs, role prefixes, special tokens, truncation
    and document punctuation masking against independent reference cases.
    Include whitespace, composed Unicode and long inputs. Record the source
@@ -348,3 +346,19 @@ forms. Each head starts from zero and runs the existing delta recurrence.
 The output norm applies direct gain and a SiLU gate before output projection.
 The residual stream uses offset gains. Keep both layer types private until
 the pinned loader and complete sequence of layers are exercised.
+
+## Synthetic depth check
+
+The same serialized fixture builder now supplies one or six pairs.
+The stack validates selected positions before lookup and keeps every row
+through the final layer. Standalone projection shares the selection check.
+
+For the six-pair fixture let a be the first component of each RMS-normalized
+row. Use epsilon 1e−6 inside every normalization root except final L2.
+Set k = SiLU(2a) / √(SiLU(2a)² + ε) and v = SiLU(a). Reset state to zero
+per delta layer. For each row halve state, then add k(v − k·state)/2.
+With r = k·state add v·r/√(r² + ε) to the original first component.
+Average the RMS-normalized updated rows and add half this mean with
+components swapped to each row. Repeat six times. Final projection
+normalizes (2x, −y). Check intermediate residuals separately because
+final normalization can hide scale errors.

@@ -3,6 +3,13 @@ namespace affinity
 @derive(Copy)
 pub enum ProjectionError { WidthMismatch, ZeroProjection }
 
+priv fn check_selection(info: Metadata, available: u64) fails { MatrixError, EmbeddingError } {
+    let rows = info.positions.len()
+    if rows == 0 { fail .InvalidShape }
+    validate_metadata(info, rows)?
+    if info.positions[rows - 1] >= available { fail .RowOutOfBounds }
+}
+
 /// Scalar bias-free projection and L2 normalization. Weights are [out, in].
 /// Budget covers the output payload and one reusable f64 scratch row.
 pub fn project(hidden: Matrix, weights: Matrix, move metadata: Metadata, max_bytes: u64) -> Embedding fails { MatrixError, EmbeddingError, ProjectionError } {
@@ -10,8 +17,7 @@ pub fn project(hidden: Matrix, weights: Matrix, move metadata: Metadata, max_byt
     let rows = metadata.positions.len()
     let width = weights.rows()
     let count = element_count(rows, width) ?? { fail .InvalidShape }
-    validate_metadata(metadata, rows)?
-    if metadata.positions[rows - 1] >= hidden.rows() { fail .RowOutOfBounds }
+    check_selection(metadata, hidden.rows())?
 
     check_buffers(count, width, max_bytes)?
 

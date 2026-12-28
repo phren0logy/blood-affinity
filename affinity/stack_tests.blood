@@ -25,14 +25,14 @@ priv fn open_toy(move file: ToyFile) -> Tensors fails { TensorError } {
     bytes.push_u64_le(header.len())
     bytes.push_str(header)
     bytes.push_bytes(file.payload.view_of())
-    Tensors.open(bytes.into_vec(), file.specs, 4096)?
+    Tensors.open(bytes.into_vec(), file.specs, 32768)?
 }
 
-priv fn toy_stack() -> Stack fails { TensorError } {
+priv fn toy_stack(pairs: u64, qk: f32, value: f32) -> Stack fails { TensorError } {
     let base = ToyFile { specs: [], payload: std.bytes.Bytes.new() }
-    base.add_weight("language_model.embed_tokens.weight",[2,2],[1.0,1.0,1.0,1.0])
+    base.add_weight("language_model.embed_tokens.weight",[3,2],[1.0,1.0,1.0,-1.0,2.0,1.0])
     base.add_weight("language_model.norm.weight",[2],[1.0,0.0])
-    for i in 0..2 {
+    for i in 0..(2 * pairs) {
         let p = "language_model.layers.$i"
         base.add_weight("$p.input_layernorm.weight",[2],[0.0,0.0])
         base.add_weight("$p.post_attention_layernorm.weight",[2],[0.0,0.0])
@@ -40,31 +40,33 @@ priv fn toy_stack() -> Stack fails { TensorError } {
         base.add_weight("$p.mlp.up_proj.weight",[1,2],[1.0,0.0])
         base.add_weight("$p.mlp.down_proj.weight",[2,1],[1.0,0.0])
     }
-    let a = "language_model.layers.0.linear_attn"
-    base.add_weight("$a.in_proj_qkv.weight",[3,2],[1000.0,0.0,1000.0,0.0,100.0,0.0])
-    base.add_weight("$a.conv1d.weight",[3,1,1],[1.0,1.0,1.0])
-    base.add_weight("$a.in_proj_a.weight",[1,2],[0.0,0.0])
-    base.add_weight("$a.in_proj_b.weight",[1,2],[0.0,0.0])
-    base.add_weight("$a.A_log",[1],[0.0])
-    base.add_weight("$a.dt_bias",[1],[0.0])
-    base.add_weight("$a.in_proj_z.weight",[1,2],[1.0,0.0])
-    base.add_weight("$a.norm.weight",[1],[1.0])
-    base.add_weight("$a.out_proj.weight",[2,1],[1.0,0.0])
-    let b = "language_model.layers.1.self_attn"
-    base.add_weight("$b.q_proj.weight",[4,2],Vec.filled(8,0.0))
-    base.add_weight("$b.k_proj.weight",[2,2],Vec.filled(4,0.0))
-    base.add_weight("$b.v_proj.weight",[2,2],[1.0,0.0,0.0,1.0])
-    base.add_weight("$b.q_norm.weight",[2],[0.0,0.0])
-    base.add_weight("$b.k_norm.weight",[2],[0.0,0.0])
-    base.add_weight("$b.o_proj.weight",[2,2],[0.0,1.0,1.0,0.0])
+    for pair in 0..pairs {
+        let a = "language_model.layers.${pair * 2}.linear_attn"
+        base.add_weight("$a.in_proj_qkv.weight",[3,2],[qk,0.0,qk,0.0,value,0.0])
+        base.add_weight("$a.conv1d.weight",[3,1,1],[1.0,1.0,1.0])
+        base.add_weight("$a.in_proj_a.weight",[1,2],[0.0,0.0])
+        base.add_weight("$a.in_proj_b.weight",[1,2],[0.0,0.0])
+        base.add_weight("$a.A_log",[1],[0.0])
+        base.add_weight("$a.dt_bias",[1],[0.0])
+        base.add_weight("$a.in_proj_z.weight",[1,2],[1.0,0.0])
+        base.add_weight("$a.norm.weight",[1],[1.0])
+        base.add_weight("$a.out_proj.weight",[2,1],[1.0,0.0])
+        let b = "language_model.layers.${pair * 2 + 1}.self_attn"
+        base.add_weight("$b.q_proj.weight",[4,2],Vec.filled(8,0.0))
+        base.add_weight("$b.k_proj.weight",[2,2],Vec.filled(4,0.0))
+        base.add_weight("$b.v_proj.weight",[2,2],[1.0,0.0,0.0,1.0])
+        base.add_weight("$b.q_norm.weight",[2],[0.0,0.0])
+        base.add_weight("$b.k_norm.weight",[2],[0.0,0.0])
+        base.add_weight("$b.o_proj.weight",[2,2],[0.0,1.0,1.0,0.0])
+    }
     let projection = ToyFile { specs: [], payload: std.bytes.Bytes.new() }
     projection.add_weight("linear.weight",[2,2],[1.0,0.0,0.0,-1.0])
-    Stack { base: open_toy(move base)?, projection: open_toy(move projection)?, layers: 2, rotary: 2 }
+    Stack { base: open_toy(move base)?, projection: open_toy(move projection)?, layers: 2 * pairs, rotary: 2 }
 }
 
 test "two serialized layers preserve both residuals before the final reflected projection" {
-    let stack = toy_stack()?
-    let ids: Vec<u64> = [1,0]
+    let stack = toy_stack(1,1000.0,100.0)?
+    let ids: Vec<u64> = [0,0]
     let result = run_stack(stack, ids, toy(.Document,[0,1]), 32)?
     // Scalar positive states normalize to one within 1e-9. Both inputs
     // become (a,1), so uniform attention adds half the swapped RMS row.
@@ -85,7 +87,7 @@ test "two serialized layers preserve both residuals before the final reflected p
 }
 
 test "stack rejects missing later layers and limits before returning an embedding" {
-    let stack = toy_stack()?
+    let stack = toy_stack(1,1000.0,100.0)?
     let ids: Vec<u64> = [0,1]
     assert try { let _ = run_stack(stack,ids,toy(.Query,[0]),23)?; false } catch { MatrixError.OverBudget => true, _ => ? }
     stack.layers = 3
@@ -106,4 +108,54 @@ test "weight decoding rejects a non-depthwise convolution and nonfinite payload"
 test "pinned stack rejects incomplete inventory before trying projection" {
     let base = fixture("{}",0)
     assert (try pinned_stack(move base, [])) is .Err(.Missing)
+}
+
+test "reject malformed retention before lookup or any layer allocation" {
+    let stack = toy_stack(1,1000.0,100.0)?
+    let ids: Vec<u64> = [0,1]
+    assert try { let _ = run_stack(stack,ids,toy(.Document,[0,2]),0)?; false } catch { MatrixError.RowOutOfBounds => true, _ => ? }
+    assert try { let _ = run_stack(stack,ids,toy(.Query,[1,0]),0)?; false } catch { EmbeddingError.PositionOrder => true, _ => ? }
+    assert try { let _ = run_stack(stack,ids,toy(.Query,[]),0)?; false } catch { MatrixError.InvalidShape => true, _ => ? }
+    assert run_stack(stack,ids,toy(.Query,[1]),32)?.metadata().positions == [1]
+}
+
+test "the twelfth layer must be bound even when only the first token is retained" {
+    let stack = toy_stack(6,2.0,1.0)?
+    let ids: Vec<u64> = [0,1,2]
+    let _ = stack.base.spans.remove("language_model.layers.11.self_attn.o_proj.weight")
+    assert try { let _ = run_stack(stack,ids,toy(.Document,[0]),48)?; false } catch { TensorError.Missing => true, _ => ? }
+}
+
+test "twelve serialized layers agree with independent scalar residuals and retained embeddings" {
+    let stack = toy_stack(6,2.0,1.0)?
+    let ids: Vec<u64> = [0,1,2]
+    // Independent f64 recurrence and uniform mixing, computed on Strix.
+    let middle: Vec<f64> = [
+        3.8218855546498576,2.9329484572745375,
+        4.468119261492356,0.9329484572745373,
+        5.418349973190049,2.9329484572745375
+    ]
+    let last: Vec<f64> = [
+        7.244679017260613,4.864766990937595,
+        8.560063620567352,2.8647669909375946,
+        9.143028396951904,4.864766990937595
+    ]
+    let hidden = token_rows(stack.base, ids, 48)?
+    for i in 0..12 {
+        hidden = run_layer(stack, i, hidden, 48)?
+        if i == 5 {
+            for j in 0..6 { assert (hidden.values()[j].to_f64() - middle[j]).abs() < 0.00001 }
+        }
+    }
+    for j in 0..6 { assert (hidden.values()[j].to_f64() - last[j]).abs() < 0.00001 }
+    let expected: Vec<f64> = [
+        0.9479944522456196,-0.3182868494165721,
+        0.9862870998073231,-0.16503865230199785,
+        0.9663862758669263,-0.2570944686609435
+    ]
+    let query = run_stack(stack,ids,toy(.Query,[0,1,2]),48)?
+    assert close_rows(query.matrix(),expected)
+    let doc = run_stack(stack,ids,toy(.Document,[0,2]),48)?
+    assert doc.matrix().row(0)? == query.matrix().row(0)?
+    assert doc.matrix().row(1)? == query.matrix().row(2)?
 }
