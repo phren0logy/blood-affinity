@@ -325,3 +325,20 @@ Normalize and rotate each head separately. Query head h reads key and
 value head floor(h / group size). Keep K and V compact, reuse one score
 row and concatenate results in query order before the output projection.
 The one-head case uses the same indexing. No changes to Avidity.
+
+## Learned recurrent layer
+
+[DeltaLayer](affinity/recurrent.blood) shares the residual SwiGLU block
+with full attention. It assumes equal counts and widths of query, key and
+value heads as in the pinned text configuration. Project normalized tokens
+into contiguous Q, K and V blocks. Traverse rows backwards for in-place
+causal depthwise convolution so earlier taps remain readable. Apply SiLU
+and L2-normalize only Q and K with epsilon inside the square root.
+
+Project the update and decay controls separately. Combine the learned
+log rate and log softplus before exponentiation to handle opposing extreme
+values. For arguments outside ±36 the softplus tails use their limiting
+forms. Each head starts from zero and runs the existing delta recurrence.
+The output norm applies direct gain and a SiLU gate before output projection.
+The residual stream uses offset gains. Keep both layer types private until
+the pinned loader and complete sequence of layers are exercised.

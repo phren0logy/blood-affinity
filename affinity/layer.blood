@@ -10,6 +10,10 @@ priv struct FullLayer {
     priv query_norm: Matrix
     priv key_norm: Matrix
     priv output: Matrix
+    priv mlp: Mlp
+}
+
+priv struct Mlp {
     priv post: Matrix
     priv gate: Matrix
     priv up: Matrix
@@ -55,7 +59,7 @@ priv fn sigmoid(x: f64) -> f64 {
     e / (1.0 + e)
 }
 
-priv fn feed_forward(layer: FullLayer, input: Matrix, limit: u64) -> Matrix fails { MatrixError } {
+priv fn feed_forward(layer: Mlp, input: Matrix, limit: u64) -> Matrix fails { MatrixError } {
     let norm = rms(input, layer.post, limit)?
     let gate = dense(norm, layer.gate, limit)?
     let up = dense(norm, layer.up, limit)?
@@ -72,7 +76,7 @@ priv fn feed_forward(layer: FullLayer, input: Matrix, limit: u64) -> Matrix fail
 
 priv fn apply_layer(layer: FullLayer, input: Matrix, limit: u64) -> Matrix fails { MatrixError } {
     let attention = mix(layer, input, limit)?
-    feed_forward(layer, attention, limit)?
+    feed_forward(layer.mlp, attention, limit)?
 }
 
 

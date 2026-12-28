@@ -167,9 +167,9 @@ writes (2,2) and (4,6), averages to (3,4), rotates and normalizes to
 ## Observed · Miniature full-attention layer
 
 Blood 0.0.26, [layer](affinity/layer.blood) blob
-`4637410fc60e072be5a789904e86b0a11225a9ff`,
+`72968fd08cdd687f4a9eb47c392b9166653def6e`,
 [tests](affinity/layer_tests.blood) blob
-`1f43782ffce7529c907ffce578e053cd65c26c60`.
+`a459a923c34326deea27c85d3fbb8254a2024561`.
 For inputs (1,±1), zero queries, keys and gate logits, unit gains and
 identity remaining matrices, an independent Blood f64 calculation on Strix
 gave attention residuals (1 + 0.5/√1.000001, ±1). Divide each by its RMS
@@ -212,3 +212,18 @@ equal logits, 47 versus 48 bytes, invalid widths and grouping, and every
 output channel in an 8:2 one-token case at width 256. [Layer tests](affinity/layer_tests.blood)
 exercise opposite saturated gates and per-head normalization and rotation
 within 1e−6. No trained multi-head comparison has run.
+
+## Observed · Learned recurrent preprocessing and output
+
+Blood 0.0.26, [layer](affinity/recurrent.blood) blob
+`047034c13a9a3a7b49df95842c9f651b7a74bacb`,
+[tests](affinity/recurrent_tests.blood) blob
+`f16ba61679f84dbef5db5f7b97a7d031b4443d0d`.
+Assume zero history, unpadded text and independent equal-width heads.
+Four-tap sums and selective normalization use absolute tolerance 1e−6
+at fixture scale. For log rate 1000 and input −1000, require decay within
+1e−12 of exp(−1). Two scalar heads yield (50,200) then (62.5,200) after
+f32 rounding. Check direct gain with SiLU(z) − SiLU(−z) = z within 1e−6,
+malformed bias, gain and convolution shapes, and 47 versus 48 bytes per
+operation. These synthetic checks do not bound accumulation over a full
+sequence or validate trained parameters.

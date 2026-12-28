@@ -8,11 +8,11 @@ priv fn mini_layer() -> FullLayer fails { MatrixError } {
     let zero = Matrix.from_vec(1, 2, [0.0,0.0], 8)?
     FullLayer {
         rotary_width: 0,
-        pre: zero.clone(), post: zero.clone(), query_norm: zero.clone(), key_norm: move zero,
+        pre: zero.clone(), query_norm: zero.clone(), key_norm: move zero,
         query_gate: Matrix.from_vec(4, 2, Vec.filled(8, 0.0), 32)?,
         key: Matrix.from_vec(2, 2, Vec.filled(4, 0.0), 16)?,
         value: identity_pair()?, output: identity_pair()?,
-        gate: identity_pair()?, up: identity_pair()?, down: identity_pair()?
+        mlp: Mlp { post: Matrix.from_vec(1,2,[0.0,0.0],8)?, gate: identity_pair()?, up: identity_pair()?, down: identity_pair()? }
     }
 }
 
@@ -23,7 +23,7 @@ test "reject malformed packed head and residual widths and preserve hidden input
     layer.query_gate = identity_pair()?
     assert (try apply_layer(layer, input, 32)) is .Err(.InvalidShape)
     let bad = mini_layer()?
-    bad.down = Matrix.from_vec(1, 2, [1.0,1.0], 8)?
+    bad.mlp.down = Matrix.from_vec(1, 2, [1.0,1.0], 8)?
     assert (try apply_layer(bad, input, 32)) is .Err(.InvalidShape)
     assert input.values() == identity_pair()?.values()
 }

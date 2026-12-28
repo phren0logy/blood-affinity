@@ -1,0 +1,75 @@
+namespace affinity
+
+test "depthwise causal taps use newest coefficient last and never read future rows" {
+    let x = Matrix.from_vec(3,2,[1.0,0.0, 2.0,1.0, 3.0,-1.0],24)?
+    let kernel = Matrix.from_vec(2,4,[7.0,3.0,2.0,1.0, 1.0,0.0,1.0,-1.0],32)?
+    let y = causal_silu(move x,kernel)?
+    // Padded raw sums (1,0), (4,-1), (10,2).
+    let expected: Vec<f64> = [0.73105857863,0.0,3.92805516015,-0.26894142137,9.99954602131,1.76159415596]
+    assert close_rows(y, expected)
+}
+
+test "decay avoids overflow when large opposing exponents cancel" {
+    assert (decay_factor(0.0,0.0) - 0.5).abs() < 0.000000000001
+    assert (decay_factor(1000.0,-1000.0) - 0.36787944117144233).abs() < 0.000000000001
+    assert decay_factor(1000.0,1000.0) == 0.0
+    assert decay_factor(-1000.0,1000.0) == 1.0
+}
+
+test "only query and key channels receive epsilon L2 normalization" {
+    let packed = Matrix.from_vec(2,4,[9.0,3.0,4.0,8.0, 8.0,0.0,0.0,7.0],32)?
+    let expected: Vec<f64> = [0.6,0.8,0.0,0.0]
+    assert close_rows(delta_channel(packed,1,2,true,16)?, expected)
+    let raw: Vec<f32> = [3.0,4.0,0.0,0.0]
+    assert delta_channel(packed,1,2,false,16)?.values() == raw.view_of()
+    assert (try delta_channel(packed,3,2,true,16)) is .Err(.InvalidShape)
+}
+
+priv fn paired_heads() -> DeltaInput fails { MatrixError } {
+    DeltaInput {
+        qkv: Matrix.from_vec(6,1,[1000.0,1000.0,1000.0,1000.0,100.0,200.0],24)?,
+        convolution: Matrix.from_vec(6,1,Vec.filled(6,1.0),24)?,
+        a: Matrix.from_vec(2,1,[1.0,0.0],8)?,
+        b: Matrix.from_vec(2,1,[0.0,1000.0],8)?,
+        log_rate: Matrix.from_vec(1,2,[0.0,0.0],8)?,
+        bias: Matrix.from_vec(1,2,[-1.0,0.0],8)?
+    }
+}
+
+test "projected gates produce independent causal head histories" {
+    let input = Matrix.from_vec(2,1,[1.0,1.0],8)?
+    let weights = paired_heads()?
+    // Q and K round to one. For head zero the second prediction is 25,
+    // followed by half of the residual 75. Head one overwrites its state.
+    let expected: Vec<f32> = [50.0,200.0,62.5,200.0]
+    assert recurrent(input,weights,48)?.values() == expected.view_of()
+    assert try { let _ = recurrent(input,weights,47)?; false } catch { MatrixError.OverBudget => true, _ => ? }
+    weights.bias = Matrix.from_vec(1,1,[0.0],4)?
+    assert try { let _ = recurrent(input,weights,48)?; false } catch { MatrixError.InvalidShape => true, _ => ? }
+    let other = paired_heads()?
+    other.convolution = identity_pair()?
+    assert try { let _ = recurrent(input,other,48)?; false } catch { MatrixError.InvalidShape => true, _ => ? }
+}
+
+test "delta output uses direct gain before signed SiLU and the shared residual MLP" {
+    let layer = DeltaLayer {
+        pre: Matrix.from_vec(1,1,[0.0],4)?,
+        input: paired_heads()?,
+        gain: Matrix.from_vec(1,1,[2.0],4)?,
+        z: Matrix.from_vec(2,1,[1.0,-1.0],8)?,
+        output: Matrix.from_vec(1,2,[1.0,-1.0],8)?,
+        mlp: Mlp {
+            post: Matrix.from_vec(1,1,[0.0],4)?,
+            gate: Matrix.from_vec(1,1,[0.0],4)?,
+            up: Matrix.from_vec(1,1,[1.0],4)?,
+            down: Matrix.from_vec(1,1,[1.0],4)?
+        }
+    }
+    let x = Matrix.from_vec(2,1,[1.0,1.0],8)?
+    // Each positive scalar head normalizes to one within 1e-9.
+    // SiLU(z) - SiLU(-z) = z, so the residual is 1 + 2/sqrt(1+eps).
+    let expected: Vec<f64> = [2.99999900000075,2.99999900000075]
+    assert close_rows(apply_delta(layer,x,48)?, expected)
+    layer.gain = identity_pair()?
+    assert try { let _ = apply_delta(layer,x,48)?; false } catch { MatrixError.InvalidShape => true, _ => ? }
+}
