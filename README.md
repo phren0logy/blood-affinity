@@ -9,6 +9,9 @@ the vectors to rank passages.
 **Current scope** · The library checks the scalar count of a nonempty token
 matrix. Model loading, tokenization and inference are future work.
 
+See [How the phren0logy Blood projects fit together](docs/blood-ecosystem.md)
+for independent uses and planned integrations.
+
 ## Verify
 
 Use Blood 0.0.26 and a compatible Clang driver. Run from the workspace root.
