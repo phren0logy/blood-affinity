@@ -13,13 +13,20 @@ pub enum TensorError { Header, Inventory, Shape, Dtype, Layout, Missing }
 @derive(Copy)
 priv struct Span { priv start: u64, priv end: u64 }
 
+priv struct Entry {
+    priv start: u64
+    priv end: u64
+    priv shape: Vec<u64>
+    priv dtype: str
+}
+
 pub struct Tensors {
     priv file: Vec<u8>
-    priv spans: Map<str, Span>
+    priv spans: Map<str, Entry>
 }
 
 pub fn Tensors.bytes(t: Tensors, name: str) -> [u8] fails { TensorError } {
-    let span = t.spans.lookup(name) ?? { fail .Missing }
+    let span = t.spans.get_view(name) ?? { fail .Missing }
     t.file[span.start..span.end]
 }
 
@@ -67,7 +74,7 @@ priv fn validate_spec(spec: TensorSpec, mut field: std.json.Cursor) -> Span fail
     span
 }
 
-priv fn parse_header(header: [u8], specs: [TensorSpec], base: u64, length: u64) -> Map<str, Span> fails { TensorError, std.json.Bad } {
+priv fn parse_header(header: [u8], specs: [TensorSpec], base: u64, length: u64) -> Map<str, Entry> fails { TensorError, std.json.Bad } {
     let pending: Map<str, u64> = Map.new()
     if specs.len() == 0 { fail .Inventory }
     for i in 0..specs.len() {
@@ -80,7 +87,7 @@ priv fn parse_header(header: [u8], specs: [TensorSpec], base: u64, length: u64) 
     for byte in header[stream.offset()..header.len()] {
         if byte != 32 { fail .Header }
     }
-    let spans: Map<str, Span> = Map.new()
+    let spans: Map<str, Entry> = Map.new()
     let ordered: Vec<Span> = []
     let metadata = false
     while root.next_field()? is .Some(f) {
@@ -100,7 +107,10 @@ priv fn parse_header(header: [u8], specs: [TensorSpec], base: u64, length: u64) 
         let span = validate_spec(specs[index], mut value)?
         if span.end > length - base { fail .Layout }
         ordered.push(span)
-        spans.insert(move name, Span { start: base + span.start, end: base + span.end })
+        spans.insert(move name, Entry {
+            start: base + span.start, end: base + span.end,
+            shape: specs[index].shape.clone(), dtype: specs[index].dtype.clone()
+        })
     }
     if pending.len() != 0 { fail .Missing }
     ordered.sort_by { a, b => a.start.cmp(b.start) }

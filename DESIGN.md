@@ -296,3 +296,12 @@ final row selection and normalization. Keep all input rows until mixing ends.
 The byte limit applies per matrix operation, including attention scratch,
 and excludes other live matrices. The miniature uses no rotary dimensions.
 Grouped heads, rotary encoding and the full hybrid stack remain open.
+
+## Token lookup review
+
+The private [lookup](affinity/lookup.blood) feeds the miniature layer from
+a validated tensor table. Retain checked shape and dtype in each index entry
+so equal byte lengths cannot reinterpret an F16 table as F32. Borrow the
+payload and decode requested little-endian rows directly into one output
+matrix. Repeated IDs remain repeated. Look up every contextual token before
+applying the document mask. The input byte vector still owns the whole file.

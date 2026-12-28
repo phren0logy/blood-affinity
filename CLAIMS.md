@@ -85,7 +85,7 @@ The synthetic examples provide no evidence of real-model accuracy.
 ## Observed · SafeTensors structural checks
 
 Blood 0.0.26, [parser](affinity/tensors.blood) blob
-`9f8ae0a4882b551e049158620cfb13fa403e2b70`,
+`beac238bb80417575e895629c5069df0170fcbf7`,
 [tests](affinity/tensors_tests.blood) blob
 `0884bcf44d7db0a31eeafdee241bc788aa1b1ce4`.
 Given trusted exact specs and a caller-bounded input, only expose complete
@@ -179,3 +179,17 @@ absolute tolerance 1e−6 for f32 rounding on these small values. A second
 antipodal case exercises nonzero logits and asymmetric gates. Other examples
 check norm offsets, malformed shapes and a 31 versus 32 byte operation limit.
 These are invented examples without learned weights.
+
+## Observed · Token lookup
+
+Blood 0.0.26, [lookup](affinity/lookup.blood) blob
+`28e2272f3b1807a384fc150fa2249e0c698e7e47`,
+[tests](affinity/lookup_tests.blood) blob
+`85a0ad37935e2bb02f00532f8c81bdc04871d126`.
+Given the validated rank-two F32 table, gather IDs in order under the
+output byte limit. A 24-byte fixture includes an unused NaN row between
+two selected rows. IDs [2,0] reproduce the independent miniature residuals.
+Selecting the NaN row fails. Other cases cover repeated IDs, MAX, same-size
+wrong rank or dtype, 15 versus 16 output bytes and reuse after rejection.
+The updated header probe passed against the two previously captured JSON
+slices. No payload verification outside selected rows or peak memory claim.
