@@ -46,3 +46,21 @@ test "delta head stores distinct key directions and scales the query" {
     let out = delta_attention(q,k,v,gates,40)?
     assert out.row(0)?[0] == 0.0 && out.row(1)?[0] == 2.0
 }
+
+test "causal updates feed bidirectional mixing before retained row projection" {
+    let keys = Matrix.from_vec(2, 1, [1.0,1.0], 8)?
+    let gates = Matrix.from_vec(2, 2, [1.0,1.0, 1.0,0.5], 16)?
+    let values = Matrix.from_vec(2, 2, [2.0,2.0, 6.0,10.0], 16)?
+    let states = delta_attention(keys, keys, values, gates, 32)?
+    // The first update writes (2,2), then half the residual gives (4,6).
+    // Equal logits mix the two rows to (3,4) even for the first token.
+    let mixed = full_attention(keys, keys, states, 32)?
+    let weights = Matrix.from_vec(2, 2, [0.0,1.0, -1.0,0.0], 16)?
+    let info = Metadata {
+        role: .Query, positions: [0], truncated: false,
+        model_revision: "toy-layer-1", space_id: "toy-rotation"
+    }
+    let result = project(mixed, weights, move info, 24)?
+    let expected: Vec<f32> = [0.8,-0.6]
+    assert result.matrix().values() == expected.view_of()
+}

@@ -100,3 +100,9 @@ and fixtures after format changes. Never reset live user data.
 Coordinate breaking changes with consumers. Update callers, tests, docs and
 pins together, then verify the new contract end to end. At handoff, note
 what was simplified or why the current design still earns its place.
+
+Coordinate directly with affected peers at each shared milestone, before
+implementation changes and at verified handoff. Share the actual caller
+and a failure example, agree on the simplest contract and assign one owner
+per change. Exercise shared behavior across repositories. Delete obsolete
+adapters and avoid acknowledgement loops.

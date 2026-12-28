@@ -141,7 +141,7 @@ The regex dependency is pinned at Blood commit
 Blood 0.0.26, [kernels](affinity/attention.blood) blob
 `f126ba659cc48d6075a2ea985c4ae2bf6c2442e4`,
 [tests](affinity/attention_tests.blood) blob
-`5a91553928c68bc0ca61581060108caa5fd18f0b`.
+`3d0e237d2c41e8824fefa4667b3b41fbf8ca13d0`.
 Assume finite unpadded rows, prepared queries and keys, zero initial
 state and decay and update gates in [0,1]. Full attention includes later
 rows. For logits (0,1), require absolute error below 1e−7 against the
@@ -152,3 +152,14 @@ suffix, independent key directions, query scaling and invalid gates.
 Logical payload thresholds are 32 and 40 bytes for selected examples.
 No exhaustive causality proof, long-sequence error bound, model parity
 or end-to-end inference claim.
+
+## Observed · Header inventory and kernel composition
+
+The [header probe](lab/header_tests.blood) blob
+`7570469957243b6778ad414d3759aec69d5394cf` passed on Blood 0.0.26 native
+against the [bounded metadata reads](DESIGN.md#header-only-inventory-and-comparison-plan).
+All 305 base entries and the single projection matched names, shapes,
+F32 types and declared payload coverage. No weight bytes were read.
+The synthetic composition test in [attention tests](affinity/attention_tests.blood)
+writes (2,2) and (4,6), averages to (3,4), rotates and normalizes to
+(0.8,−0.6). This exercises wiring only. Full layer and model parity remain open.

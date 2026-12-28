@@ -157,7 +157,7 @@ The [text configuration](https://huggingface.co/perplexity-ai/pplx-embed-v2-late
 lists 12 alternating linear/full attention layers with hidden size 1,024.
 Use the explicit layer list when resolving the interval field of 4.
 The repository separates model.safetensors and 1_Dense/model.safetensors.
-Their exact key inventories and stored dtypes still need independent checks.
+The header-only inventory below checks their keys and stored dtypes.
 
 ## Late tokenizer milestone
 
@@ -244,3 +244,43 @@ writes a gated residual along the key and reads with the scaled query.
 It takes prepared queries, keys and post-activation gate fractions.
 This isolates the recurrence from convolution, rotary encoding, head
 grouping, normalization and learned projections. No layer stack runs yet.
+
+## Header-only inventory and comparison plan
+
+For [Late 0.6B revision 7bba8e7](https://huggingface.co/perplexity-ai/pplx-embed-v2-late-0.6b/tree/7bba8e7cf2075dec747fa8557f41eb90e70361ed)
+the following file lengths and SHA-256 identifiers come from Git LFS
+pointers. Payload hashes have not been independently verified.
+
+| Asset | File bytes | Header bytes | F32 tensors | LFS SHA-256 |
+| --- | ---: | ---: | ---: | --- |
+| model.safetensors | 2377321184 | 34776 | 305 | 107eaae48d026ea20458b30dd755a0f1475b34fcf5a1895123ad67a2385b9d6b |
+| 1_Dense/model.safetensors | 524376 | 80 | 1 | ea18dae8901decaf9533aaeda9123a52770c8b65680f17e37d15ff6fce085172 |
+
+Read bytes 0–7 only, enforce a 1 MiB header ceiling and require HTTP 206.
+Read exactly bytes 8–34783 and 8–87 respectively with matching hard byte
+limits. Save those JSON slices as base.json and dense.json under
+`.affinity-lab/`. Copy [the probe](lab/header_tests.blood) into affinity/
+in a disposable checkout and run `blood test -k 'pinned header'`.
+Its schema covers the entire file, including visual tensors that text
+inference will omit. Text weights span 1,974,914,816 payload bytes.
+The token table alone occupies 1,017,118,720 bytes. For a future GPU trial
+check adapter storage limits, split large bindings, reuse resident weights
+and time transfers, including cold startup. Keep a CPU fallback.
+
+No independently published output vectors were identified in the
+[model card](https://huggingface.co/perplexity-ai/pplx-embed-v2-late-0.6b/blob/7bba8e7cf2075dec747fa8557f41eb90e70361ed/README.md)
+or [technical report](https://arxiv.org/abs/2610.29523). Require independent
+invented query and document cases with asset hashes, tokenizer and Unicode
+versions, runtime revision, precision, exact IDs, masks, positions and
+layer outputs. Before comparison, require finite values and exact shapes.
+For F32 reference activations use a screening threshold of absolute error
+≤ 1e−5 + 1e−4 × absolute reference value per component. The floor covers
+near-zero roundoff and the relative term scales with activation magnitude.
+This provisional diagnostic threshold establishes no accuracy bound.
+Leave lower precision unassessed until separate tolerances are declared.
+
+Avidity's [joint caller](https://github.com/phren0logy/blood-avidity/blob/f2e34189dbdcc09ce2d46f22f14930329921a17e/lab/interop/joint/axes_tests.blood)
+uses the retained positions for x!y. Restoring the masked row changes the
+score from −1 to +1. Avidity owns moving those positions into Metadata
+after assertions. Keep a single borrowed TokenView and independent consumer
+validation because callers can construct views outside Affinity.
