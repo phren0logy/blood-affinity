@@ -78,7 +78,7 @@ spare capacity, allocator overhead and process memory. No speedup measured.
 
 ## Open work
 
-No exhaustive proof. Avidity reported a joint consumer run against Affinity `434e31a`. Model loading, tokenization, CPU
+No exhaustive proof. Avidity reported a joint consumer run against Affinity `434e31a`. General model loading, tokenization, CPU
 numerical parity, retrieval quality and GPU performance remain unverified.
 The synthetic examples provide no evidence of real-model accuracy.
 
@@ -100,12 +100,12 @@ file authenticity, numerical validation or real asset compatibility claimed.
 Blood 0.0.26, [implementation](affinity/late.blood) blob
 `a99d8d54be961881ee25efc8ad7f56c8a379471d`,
 [synthetic tests](affinity/late_tests.blood) blob
-`305eabad5b424e534be884589c8d3bdcc9350a1b`.
+`4f37b1d1278b5cc50e5b8f65eaf0965c496609aa`.
 Four invented tests check rank and leftmost ties, boundaries between pieces,
 invalid rules, roles, masks and exact versus one-over lengths for each role.
 
 The [optional native probe](lab/tokenizer_tests.blood) blob
-`7af2156373521c6d2bdcad29847cefcd0bbea65b` passed on Linux x86-64 using
+`55a74d3614277e0ac9cc1f308c92eeac4d2d03c3` passed on Linux x86-64 using
 the [pinned asset and assumptions](DESIGN.md#late-tokenizer-milestone).
 The hand-derived vocabulary IDs for separate pieces `a`, `!`, ` a`,
 `!!`, ` !` and composed `é` were 64, 0, 264, 2834, 729 and 933 after
@@ -134,7 +134,9 @@ retained gaps and rejection of non-ASCII and embedded added tokens even
 beyond the clipping boundary. The pinned native probe also matched the
 hand-derived IDs for raw ASCII examples and rejected an embedded think tag.
 The regex dependency is pinned at Blood commit
-`5e39bf1df33b6f948a10ad29dc8060682bf0233d`. No NFC or tokenizer parity claim.
+`5e39bf1df33b6f948a10ad29dc8060682bf0233d`. A separate scanner test checks
+byte boundaries for composed and decomposed accents, Hangul, Arabic-Indic
+and fullwidth digits, CRLF and a Han character. No NFC or tokenizer parity claim.
 
 ## Observed · Single-head arithmetic
 
@@ -218,7 +220,7 @@ within 1e−6. No trained multi-head comparison has run.
 Blood 0.0.26, [layer](affinity/recurrent.blood) blob
 `047034c13a9a3a7b49df95842c9f651b7a74bacb`,
 [tests](affinity/recurrent_tests.blood) blob
-`f16ba61679f84dbef5db5f7b97a7d031b4443d0d`.
+`8e9797c8b0c4320a1abe83eb463a9c86d7cef58b`.
 Assume zero history, unpadded text and independent equal-width heads.
 Four-tap sums and selective normalization use absolute tolerance 1e−6
 at fixture scale. For log rate 1000 and input −1000, require decay within
@@ -227,6 +229,11 @@ f32 rounding. Check direct gain with SiLU(z) − SiLU(−z) = z within 1e−6,
 malformed bias, gain and convolution shapes, and 47 versus 48 bytes per
 operation. These synthetic checks do not bound accumulation over a full
 sequence or validate trained parameters.
+
+The changing-direction test checks all six outputs from three two-channel
+steps within 1e−6 of an independent Blood 0.0.26 f64 calculation by Claude
+Sonnet 5.6 on Strix. Disposable reference source SHA-256 was
+`fd3b47b3dcdf5cac08606d805e11d780cfb59c9f3f63e058bba16ef0053b7ce7`.
 
 ## Observed · CPU mutation replay
 
@@ -281,8 +288,7 @@ the gated residual. The second residual adds half the reversed normalized
 row. Assert both stages and final directions within 1e−6. Check 23 versus
 32 bytes per operation, missing layers, reuse, malformed depthwise shape,
 NaN and rejection of an empty inventory. The caller owns the memory budget
-for whole files and concurrent buffers. Trained 12-layer execution and
-model parity remain unverified.
+for whole files and concurrent buffers. See the separate trained smoke test below.
 
 ## Observed · Twelve synthetic layers
 
@@ -303,3 +309,17 @@ attention output weight fails even for a single retained token. Invalid
 retention fails before the lookup budget check. This covers depth and
 order at width two with repeated weights, uniform attention and zero MLPs.
 It does not establish trained-model parity or a general error bound.
+
+## Observed · Pinned CPU execution
+
+The [opt-in test](lab/model_tests.blood) blob
+`afb6520046d75949218dfed4eb7ab924a2c51c44` ran against the private stack at
+`dad5ab0` on Linux x86-64 with Blood 0.0.26 (#9278c48e). Both complete
+SafeTensors files matched the pinned lengths and SHA-256, with 305 base
+and one projection F32 tensor. The [two invented inputs](DESIGN.md#pinned-cpu-replay)
+each produced three finite width-128 rows within the Embedding squared-norm
+tolerance of 1e−5 after twelve layers. Native development and release passed.
+Treat release as provisional due to the Clang 23.1.5 vectorization warning.
+No cross-build vector comparison, performance measurement or retrieval trial
+ran. [Independent model parity](DESIGN.md#independent-reference-gap) remains
+inconclusive.

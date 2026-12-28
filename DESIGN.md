@@ -99,9 +99,8 @@ The future model loader must check the pinned configuration.
 
 ## Next thread
 
-1. **Local assets.** The pinned inventory and bounded header probe now agree.
-   Verify the complete payload hashes and configuration before any trained
-   comparison. Keep actual weights outside the checkout.
+1. **Local assets.** The opt-in CPU test checks full payloads, pinned
+   configuration hashes and tensor inventory. Keep weights outside the checkout.
 2. **Tokenizer.** Compare exact IDs, role prefixes, special tokens, truncation
    and document punctuation masking against independent reference cases.
    Include whitespace, composed Unicode and long inputs. Record the source
@@ -126,7 +125,13 @@ hardware, precision, token counts, cold and warm latency, throughput and
 memory. Separate model load from encoding and account for temporary buffers.
 
 Explore GPU acceleration only after CPU parity and a viable Blood backend.
-Keep the CPU implementation available. Evaluate Late 9B document encoding
+Keep native CPU available. First measure a batched dense projection with
+resident weights against the scalar reference, including upload and readback.
+WebGPU is a candidate if a Blood compute path becomes available. Treat
+Wasm32 as a separate portable CPU target. Blood 0.0.26 runs it on one
+thread and the complete F32 files alone exceed 2 GiB. Test memory limits
+and loading separately before promising browser support.
+Evaluate Late 9B document encoding
 with 0.6B queries only after testing compatibility and measuring the added
 cost. Defer image encoding, persistent caches and general model support.
 
@@ -247,13 +252,13 @@ The causal kernel starts at zero, decays state, predicts the current value,
 writes a gated residual along the key and reads with the scaled query.
 It takes prepared queries, keys and post-activation gate fractions.
 This isolates the recurrence from convolution, rotary encoding, head
-grouping, normalization and learned projections. No layer stack runs yet.
+grouping, normalization and learned projections. The private stack combines them.
 
 ## Header-only inventory and comparison plan
 
 For [Late 0.6B revision 7bba8e7](https://huggingface.co/perplexity-ai/pplx-embed-v2-late-0.6b/tree/7bba8e7cf2075dec747fa8557f41eb90e70361ed)
 the following file lengths and SHA-256 identifiers come from Git LFS
-pointers. Payload hashes have not been independently verified.
+pointers. The opt-in CPU test matched both complete files against these records.
 
 | Asset | File bytes | Header bytes | F32 tensors | LFS SHA-256 |
 | --- | ---: | ---: | ---: | --- |
@@ -270,6 +275,33 @@ inference will omit. Text weights span 1,974,914,816 payload bytes.
 The token table alone occupies 1,017,118,720 bytes. For a future GPU trial
 check adapter storage limits, split large bindings, reuse resident weights
 and time transfers, including cold startup. Keep a CPU fallback.
+
+### Pinned CPU replay
+
+In a disposable checkout copy [model_tests.blood](lab/model_tests.blood)
+into `affinity/` and run
+`BLOOD_NO_VERDICT_CACHE=1 blood test -k 'pinned CPU' --dev --engine native --timeout 300`.
+Supply the ten named assets under `$HOME/.cache/blood-affinity/<full revision>/`
+with their original relative paths. The test reads local files only. It
+checks lengths and SHA-256 against LFS records for weights and tokenizer
+and against the seven inspected configuration files for the pinned revision.
+Allow memory for both files, hashing and concurrent buffers in addition to
+the 32 MiB per-operation limit. Reuse the private stack and checked Embedding.
+
+The untruncated query `a!` uses IDs [248077,64,0] and retains [0,1,2].
+Document `a!1` uses [248078,64,0,16] and retains [0,1,3]. Require independent
+confirmation of these assumptions before comparing activations. Request F32
+residuals after layers 1, 2, 6 and 12 for all seven positions at width 1024
+(114,688 bytes), then six normalized rows at width 128 (3,072 bytes).
+That is 117,760 bytes before metadata. Keep Avidity's repair holdout sealed
+pending independent parity and a joint trial freeze.
+
+### Independent reference gap
+
+The [LiteRT conversion](https://huggingface.co/litert-community/pplx-embed-v2-late-0.6b)
+reports rounded scores. [Semantero](https://github.com/standard-model-lagrangian/Semantero/blob/e95cd0ded224cfc93dc2a09d0849d3f0b3384d0b/pplx/README.md)
+describes generating a reference locally. Neither supplied matching F32
+token vectors for these inputs in the independent search.
 
 No independently published output vectors were identified in the
 [model card](https://huggingface.co/perplexity-ai/pplx-embed-v2-late-0.6b/blob/7bba8e7cf2075dec747fa8557f41eb90e70361ed/README.md)

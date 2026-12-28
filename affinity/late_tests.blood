@@ -68,10 +68,8 @@ test "reject missing alphabet duplicate pairs and missing merge outputs" {
     assert (try Late.load(tiny_model("[[\"a\",\"c\"]]"))) is .Err(.InvalidMerge)
 }
 
-test "ASCII scanner preserves every byte and isolates contractions digits and whitespace" {
+priv fn check_pieces(text: str, pieces: [str]) needs { std.r#test.Asserts } fails { TokenError } {
     let scanner = split_scanner()?
-    let text = "We'RE  a12!!\r\n\tb  "
-    let pieces: Vec<str> = ["We", "'RE", " ", " a", "1", "2", "!!\r\n", "\tb", "  "]
     let start: u64 = 0
     for piece in pieces {
         let end = regex.end(scanner, text, start)
@@ -80,6 +78,15 @@ test "ASCII scanner preserves every byte and isolates contractions digits and wh
         start = end
     }
     assert start == text.len()
+}
+
+test "ASCII scanner preserves every byte and isolates contractions digits and whitespace" {
+    check_pieces("We'RE  a12!!\r\n\tb  ", ["We", "'RE", " ", " a", "1", "2", "!!\r\n", "\tb", "  "])?
+}
+
+test "Unicode scanner preserves combining marks and separates multibyte numbers" {
+    // Scan original bytes directly, before any normalization.
+    check_pieces("é  é가١２!\r\n中", ["é", " ", " é가", "١", "２", "!\r\n", "中"])?
 }
 
 test "ASCII raw path shares merges and preserves document mask gaps" {

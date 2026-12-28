@@ -3,7 +3,11 @@ namespace affinity
 test "pinned vocabulary smoke" {
     provide { std.sys.Host } {
         let data = std.sys.Fs.read(".affinity-lab/tokenizer.json")?
+        assert std.text.to_hex(std.crypto.sha256(data).to_vec()) == "a171436d73b1d30b9ba99ff6b7f15efcf45cf428b6ff908842286a8057030b1c"
         let late = Late.load(data)?
+        let doc = late.encode_ascii(.Document, "a!1")?
+        assert doc.ids == [248078,64,0,16]
+        assert doc.positions == [0,1,3]
         assert late.encode_ascii(.Query, "a!")?.ids == [248077,64,0]
         assert late.encode_ascii(.Document, "a!")?.positions == [0,1]
         assert late.encode_ascii(.Query, " a")?.ids == [248077,264]

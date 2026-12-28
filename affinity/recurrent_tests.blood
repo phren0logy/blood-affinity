@@ -73,3 +73,29 @@ test "delta output uses direct gain before signed SiLU and the shared residual M
     layer.gain = identity_pair()?
     assert try { let _ = apply_delta(layer,x,48)?; false } catch { MatrixError.InvalidShape => true, _ => ? }
 }
+
+test "two channel delta state agrees with independent f64 calculation across changing directions" {
+    // Three post-convolution rows with distinct query, key and value channels.
+    let packed = Matrix.from_vec(3,6,[
+        1.0,2.0, 3.0,-4.0, 2.0,3.0,
+        -1.0,3.0, 2.0,1.0, -2.0,4.0,
+        2.0,-2.0, 1.0,1.0, 1.0,-3.0
+    ],72)?
+    let q = delta_channel(packed,0,2,true,24)?
+    let k = delta_channel(packed,2,2,true,24)?
+    let v = delta_channel(packed,4,2,false,24)?
+    let a: Vec<f64> = [1.0,-1.0,2.0]
+    let b: Vec<f64> = [0.0,1.0,-1.0]
+    let pairs: Vec<f32> = []
+    for i in 0..3 {
+        pairs.push(decay_factor(0.25,a[i] - 0.5).to_f32())
+        pairs.push(sigmoid(b[i]).to_f32())
+    }
+    let gates = Matrix.from_vec(3,2,move pairs,24)?
+    let expected: Vec<f64> = [
+        -0.3162277280695115,-0.4743415921042673,
+        -0.6742605937369721,-0.49964996232559344,
+        0.02148652122673319,0.16098068418487402
+    ]
+    assert close_rows(delta_attention(q,k,v,gates,56)?,expected)
+}
