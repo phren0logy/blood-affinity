@@ -1,6 +1,6 @@
 # Claims and evidence
 
-Blood 0.0.26 (#9278c48e), no package dependencies. Replay with
+Blood 0.0.26 (#9278c48e), first-party regex pinned in [package.lock](package.lock). Replay with
 `blood run workflow.main -- verify`. Local source revisions by Git blob follow.
 
 | File | Blob |
@@ -98,14 +98,14 @@ file authenticity, numerical validation or real asset compatibility claimed.
 ## Observed · Late byte-pair encoding
 
 Blood 0.0.26, [implementation](affinity/late.blood) blob
-`66a0a9412ec34595937653c515df948416d86d0f`,
+`a99d8d54be961881ee25efc8ad7f56c8a379471d`,
 [synthetic tests](affinity/late_tests.blood) blob
-`00b58a72537507a67ba77153e63544e6b9dd21e8`.
+`305eabad5b424e534be884589c8d3bdcc9350a1b`.
 Four invented tests check rank and leftmost ties, boundaries between pieces,
 invalid rules, roles, masks and exact versus one-over lengths for each role.
 
 The [optional native probe](lab/tokenizer_tests.blood) blob
-`27053aba86d05d0aabd1221df70ef1f191e27ca0` passed on Linux x86-64 using
+`7af2156373521c6d2bdcad29847cefcd0bbea65b` passed on Linux x86-64 using
 the [pinned asset and assumptions](DESIGN.md#late-tokenizer-milestone).
 The hand-derived vocabulary IDs for separate pieces `a`, `!`, ` a`,
 `!!`, ` !` and composed `é` were 64, 0, 264, 2834, 729 and 933 after
@@ -125,3 +125,13 @@ and (−4,3), checked exactly after rounding the normalized components to f32.
 Tests also cover MAX and MIN_POSITIVE products, skipped masked rows, a zero
 after a valid row, invalid selections, width mismatch and a 16-byte logical
 budget versus 15. These observations cover a scalar kernel only.
+
+## Observed · ASCII scanning
+
+The same Late sources above add three ASCII tests. They check exact split
+boundaries for a contraction, spaces, digits, punctuation, CRLF and tab,
+retained gaps and rejection of non-ASCII and embedded added tokens even
+beyond the clipping boundary. The pinned native probe also matched the
+hand-derived IDs for raw ASCII examples and rejected an embedded think tag.
+The regex dependency is pinned at Blood commit
+`5e39bf1df33b6f948a10ad29dc8060682bf0233d`. No NFC or tokenizer parity claim.

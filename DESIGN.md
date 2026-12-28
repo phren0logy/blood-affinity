@@ -168,7 +168,7 @@ a ranked pair table. The parser drops the string vocabulary after loading.
 It does not authenticate the asset or interpret arbitrary tokenizer settings.
 The [synthetic caller](affinity/late_tests.blood) and
 [pinned probe](lab/tokenizer_tests.blood) both use encode_pieces. Supply
-one NFC-normalized regex match per piece, preserving spaces. Splitting, NFC
+one NFC-normalized regex match per piece, preserving spaces. General Unicode processing, NFC
 and recognition of embedded special tokens remain separate open work.
 The scalar merge loop rescans each piece and may take quadratic time.
 Use bounded experimental inputs.
@@ -201,3 +201,32 @@ and move the f32 result into Matrix. The budget covers these two payloads,
 excluding input storage, metadata, spare capacity and allocator overhead.
 This is a scalar reference for supplied matrices. It assumes no weight
 encoding and performs no model loading.
+
+## ASCII input and Unicode decision
+
+The pinned probe and synthetic tests now use both raw ASCII and caller-split
+pieces. Keep one merge implementation. Late.load compiles the exact isolated
+pattern from the pinned tokenizer once with Blood's first-party regex package
+and records added-token strings. Late.encode_ascii rejects non-ASCII and
+embedded added tokens across the entire input before clipping. It passes
+each matched slice directly to the same byte-pair step as encode_pieces.
+The latter requires trusted NFC-normalized, correctly split ordinary pieces.
+No implicit fallback. Avidity needs no change to its borrowed interface.
+
+Blood 0.0.26 [regex](https://github.com/anomalyco/blood/tree/v0.0.26/pkg/regex)
+uses Unicode 16.0 categories. The [standard text API](https://github.com/anomalyco/blood/blob/v0.0.26/std/unicode.blood)
+has no public general NFC operation. Domain-specific IDNA mappings would
+alter ordinary text. Prefer an upstream NFC primitive matching the reference
+Unicode version. That version remains unconfirmed.
+
+Before adding a dataset, confirm the reference version. For scale, the
+[Unicode 16.0 directory](https://www.unicode.org/Public/16.0.0/ucd/) lists
+UnicodeData.txt at 2.1M, DerivedNormalizationProps.txt at 1.3M and
+NormalizationTest.txt at 2.7M. Preserve the [Unicode License v3 notice](https://www.unicode.org/license.txt)
+with distributed data. A fallback Blood generator would pin input digests,
+derive canonical decompositions, combining classes and full composition
+exclusions, and handle Hangul algorithmically. Test all five columns of
+the [UAX 15](https://www.unicode.org/reports/tr15/) corpus with Blood in
+an opt-in workflow. Keep small regressions for acute accents, Angstrom,
+Hangul, reordered marks and a ligature that must stay distinct from fi.
+No Unicode dataset adopted.

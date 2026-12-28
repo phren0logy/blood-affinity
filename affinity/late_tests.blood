@@ -2,7 +2,7 @@ namespace affinity
 
 // Build the ByteLevel alphabet in vocabulary order independently of byte_id.
 priv fn tiny_model(merges: str) -> Vec<u8> {
-    let alphabet = "{\"model\":{\"type\":\"BPE\",\"vocab\":{"
+    let alphabet = "{\"added_tokens\":[{\"content\":\"[Q] \"},{\"content\":\"[D] \"},{\"content\":\"<|endoftext|>\"}],\"model\":{\"type\":\"BPE\",\"vocab\":{"
     let id: u64 = 0
     for c in 33..324 {
         if (c >= 127 && c <= 160) || c == 173 { continue }
@@ -66,4 +66,44 @@ test "reject missing alphabet duplicate pairs and missing merge outputs" {
     let duplicate = tiny_model("[[\"a\",\"b\"],[\"a\",\"b\"]]")
     assert (try Late.load(duplicate)) is .Err(.InvalidMerge)
     assert (try Late.load(tiny_model("[[\"a\",\"c\"]]"))) is .Err(.InvalidMerge)
+}
+
+test "ASCII scanner preserves every byte and isolates contractions digits and whitespace" {
+    let scanner = split_scanner()?
+    let text = "We'RE  a12!!\r\n\tb  "
+    let pieces: Vec<str> = ["We", "'RE", " ", " a", "1", "2", "!!\r\n", "\tb", "  "]
+    let start: u64 = 0
+    for piece in pieces {
+        let end = regex.end(scanner, text, start)
+        assert end == start + piece.len()
+        assert text[start..end] == piece
+        start = end
+    }
+    assert start == text.len()
+}
+
+test "ASCII raw path shares merges and preserves document mask gaps" {
+    let late = tiny_late()?
+    let d = late.encode_ascii(.Document, " a!1!!")?
+    assert d.ids == [248078,259,0,16,261]
+    assert d.positions == [0,1,3,4]
+    let q = late.encode_ascii(.Query, "  a")?
+    assert q.ids == [248077,220,259]
+    assert (try late.encode_ascii(.Query, "")) is .Err(.EmptyInput)
+}
+
+test "ASCII rejects unsupported input even beyond the clipping boundary" {
+    let late = tiny_late()?
+    for text in ["é", "é", "ﬁ", "가"] {
+        assert (try late.encode_ascii(.Query, text)) is .Err(.NonAscii)
+    }
+    for text in ["a[Q] b", "[D] x", "a<|endoftext|>"] {
+        assert (try late.encode_ascii(.Document, text)) is .Err(.SpecialToken)
+    }
+    let digits = ""
+    for _ in 0..1024 { digits.push("1") }
+    let q = late.encode_ascii(.Query, digits)?
+    assert q.truncated && q.ids.len() == 1024
+    digits.push("[Q] ")
+    assert (try late.encode_ascii(.Query, digits)) is .Err(.SpecialToken)
 }

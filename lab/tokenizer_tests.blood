@@ -4,6 +4,12 @@ test "pinned vocabulary smoke" {
     provide { std.sys.Host } {
         let data = std.sys.Fs.read(".affinity-lab/tokenizer.json")?
         let late = Late.load(data)?
+        assert late.encode_ascii(.Query, "a!")?.ids == [248077,64,0]
+        assert late.encode_ascii(.Document, "a!")?.positions == [0,1]
+        assert late.encode_ascii(.Query, " a")?.ids == [248077,264]
+        assert late.encode_ascii(.Document, "a!!")?.ids == [248078,64,2834]
+        assert late.encode_ascii(.Document, "a !")?.ids == [248078,64,729]
+        assert (try late.encode_ascii(.Query, "a<think>")) is .Err(.SpecialToken)
         let pieces: Vec<str> = ["a", "!", " a", "!!", " !", "é"]
         let query = late.encode_pieces(.Query, pieces)?
         assert query.ids == [248077,64,0,264,2834,729,933]

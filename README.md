@@ -9,8 +9,8 @@ the vectors to rank passages.
 **Current scope** · Affinity validates finite row-major matrices and
 [role-specific token embeddings](DESIGN.md#embedding-contract-v1). It checks supplied
 [SafeTensors bytes](affinity/tensors.blood) and applies [Late byte-pair rules](affinity/late.blood)
-to normalized, pre-split text. A [scalar kernel](affinity/projection.blood)
-projects and normalizes supplied hidden states. Raw text processing and full
+to ASCII or caller-normalized, pre-split text. A [scalar kernel](affinity/projection.blood)
+projects and normalizes supplied hidden states. Raw Unicode processing and full
 model inference remain open.
 
 See [How the phren0logy Blood projects fit together](docs/blood-ecosystem.md)
