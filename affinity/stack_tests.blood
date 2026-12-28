@@ -1,0 +1,109 @@
+namespace affinity
+
+priv struct ToyFile {
+    priv specs: Vec<TensorSpec>
+    priv payload: std.bytes.Bytes
+}
+
+priv fn ToyFile.add_weight(mut file: ToyFile, move name: str, move shape: Vec<u64>, values: Vec<f32>) {
+    file.specs.push(tensor(move name, move shape))
+    for value in values { file.payload.push_u32_le(value.to_bits()) }
+}
+
+priv fn open_toy(move file: ToyFile) -> Tensors fails { TensorError } {
+    let fields: Vec<str> = []
+    let at: u64 = 0
+    for spec in file.specs {
+        let size: u64 = 4
+        for dim in spec.shape { size *= dim }
+        let end = at + size
+        fields.push("\"${spec.name}\":{\"dtype\":\"F32\",\"shape\":${std.json.encode(spec.shape)},\"data_offsets\":[$at,$end]}")
+        at = end
+    }
+    let header = "{${std.text.join(fields, ",")}}"
+    let bytes = std.bytes.Bytes.new()
+    bytes.push_u64_le(header.len())
+    bytes.push_str(header)
+    bytes.push_bytes(file.payload.view_of())
+    Tensors.open(bytes.into_vec(), file.specs, 4096)?
+}
+
+priv fn toy_stack() -> Stack fails { TensorError } {
+    let base = ToyFile { specs: [], payload: std.bytes.Bytes.new() }
+    base.add_weight("language_model.embed_tokens.weight",[2,2],[1.0,1.0,1.0,1.0])
+    base.add_weight("language_model.norm.weight",[2],[1.0,0.0])
+    for i in 0..2 {
+        let p = "language_model.layers.$i"
+        base.add_weight("$p.input_layernorm.weight",[2],[0.0,0.0])
+        base.add_weight("$p.post_attention_layernorm.weight",[2],[0.0,0.0])
+        base.add_weight("$p.mlp.gate_proj.weight",[1,2],[0.0,0.0])
+        base.add_weight("$p.mlp.up_proj.weight",[1,2],[1.0,0.0])
+        base.add_weight("$p.mlp.down_proj.weight",[2,1],[1.0,0.0])
+    }
+    let a = "language_model.layers.0.linear_attn"
+    base.add_weight("$a.in_proj_qkv.weight",[3,2],[1000.0,0.0,1000.0,0.0,100.0,0.0])
+    base.add_weight("$a.conv1d.weight",[3,1,1],[1.0,1.0,1.0])
+    base.add_weight("$a.in_proj_a.weight",[1,2],[0.0,0.0])
+    base.add_weight("$a.in_proj_b.weight",[1,2],[0.0,0.0])
+    base.add_weight("$a.A_log",[1],[0.0])
+    base.add_weight("$a.dt_bias",[1],[0.0])
+    base.add_weight("$a.in_proj_z.weight",[1,2],[1.0,0.0])
+    base.add_weight("$a.norm.weight",[1],[1.0])
+    base.add_weight("$a.out_proj.weight",[2,1],[1.0,0.0])
+    let b = "language_model.layers.1.self_attn"
+    base.add_weight("$b.q_proj.weight",[4,2],Vec.filled(8,0.0))
+    base.add_weight("$b.k_proj.weight",[2,2],Vec.filled(4,0.0))
+    base.add_weight("$b.v_proj.weight",[2,2],[1.0,0.0,0.0,1.0])
+    base.add_weight("$b.q_norm.weight",[2],[0.0,0.0])
+    base.add_weight("$b.k_norm.weight",[2],[0.0,0.0])
+    base.add_weight("$b.o_proj.weight",[2,2],[0.0,1.0,1.0,0.0])
+    let projection = ToyFile { specs: [], payload: std.bytes.Bytes.new() }
+    projection.add_weight("linear.weight",[2,2],[1.0,0.0,0.0,-1.0])
+    Stack { base: open_toy(move base)?, projection: open_toy(move projection)?, layers: 2, rotary: 2 }
+}
+
+test "two serialized layers preserve both residuals before the final reflected projection" {
+    let stack = toy_stack()?
+    let ids: Vec<u64> = [1,0]
+    let result = run_stack(stack, ids, toy(.Document,[0,1]), 32)?
+    // Scalar positive states normalize to one within 1e-9. Both inputs
+    // become (a,1), so uniform attention adds half the swapped RMS row.
+    let a: f64 = 1.731058116
+    let d = ((a*a + 1.0) / 2.0 + 0.000001).sqrt()
+    let x = a + 0.5/d
+    let y = 1.0 + 0.5*a/d
+    let rows = token_rows(stack.base, ids, 32)?
+    let first = run_layer(stack, 0, rows, 32)?
+    let after_delta: Vec<f64> = [a,1.0,a,1.0]
+    assert close_rows(first,after_delta)
+    let after_full: Vec<f64> = [x,y,x,y]
+    assert close_rows(run_layer(stack, 1, first, 32)?,after_full)
+    // The last gain doubles x. The common RMS divisor cancels in L2.
+    let length = (4.0*x*x + y*y).sqrt()
+    let expected: Vec<f64> = [2.0*x/length,-y/length,2.0*x/length,-y/length]
+    assert close_rows(result.matrix(),expected)
+}
+
+test "stack rejects missing later layers and limits before returning an embedding" {
+    let stack = toy_stack()?
+    let ids: Vec<u64> = [0,1]
+    assert try { let _ = run_stack(stack,ids,toy(.Query,[0]),23)?; false } catch { MatrixError.OverBudget => true, _ => ? }
+    stack.layers = 3
+    assert try { let _ = run_stack(stack,ids,toy(.Query,[0]),32)?; false } catch { TensorError.Missing => true, _ => ? }
+    stack.layers = 2
+    assert run_stack(stack,ids,toy(.Query,[0]),32)?.matrix().rows() == 1
+}
+
+test "weight decoding rejects a non-depthwise convolution and nonfinite payload" {
+    let file = ToyFile { specs: [], payload: std.bytes.Bytes.new() }
+    file.add_weight("conv",[1,2,1],[1.0,0.0])
+    file.add_weight("nan",[1],[std.f32.NAN])
+    let data = open_toy(move file)?
+    assert try { let _ = weight(data,"conv",3,8)?; false } catch { TensorError.Shape => true, _ => ? }
+    assert try { let _ = weight(data,"nan",1,4)?; false } catch { MatrixError.Nonfinite => true, _ => ? }
+}
+
+test "pinned stack rejects incomplete inventory before trying projection" {
+    let base = fixture("{}",0)
+    assert (try pinned_stack(move base, [])) is .Err(.Missing)
+}

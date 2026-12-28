@@ -156,7 +156,7 @@ or end-to-end inference claim.
 ## Observed · Header inventory and kernel composition
 
 The [header probe](lab/header_tests.blood) blob
-`7570469957243b6778ad414d3759aec69d5394cf` passed on Blood 0.0.26 native
+`158d3e9bc9a05e2c1242431897a1354dd5cc36e8` passed on Blood 0.0.26 native
 against the [bounded metadata reads](DESIGN.md#header-only-inventory-and-comparison-plan).
 All 305 base entries and the single projection matched names, shapes,
 F32 types and declared payload coverage. No weight bytes were read.
@@ -263,3 +263,23 @@ states and identity projection. Masking removes the only positive x row
 in x!y, retaining positions [0,1,3]. An otherwise identical x document
 in rerank-toy-v2 keeps a distinct space. Avidity owns compatibility
 rejection, borrowing and ranking. No learned semantic result is implied.
+
+## Observed · Serialized stack loading
+
+Blood 0.0.26, [stack](affinity/stack.blood) blob
+`0950fee7a1bb0d1cd3c5276b2d11fe163385eaa2`,
+[tests](affinity/stack_tests.blood) blob
+`a91180187a38bfeca8aac1901207f869129e3338`.
+The [inventory](affinity/inventory.blood) blob
+`13fff77e47f647d310c4c6cf20fdec706c810974` now serves both the pinned loader
+and the header probe. The probe passed again on bounded metadata only.
+
+Two invented SafeTensors buffers exercise lookup, one delta layer, one
+full-attention layer, final RMS gain, reflection and retained projection.
+Identical input rows (1,1) become approximately (1.731058116,1) after
+the gated residual. The second residual adds half the reversed normalized
+row. Assert both stages and final directions within 1e−6. Check 23 versus
+32 bytes per operation, missing layers, reuse, malformed depthwise shape,
+NaN and rejection of an empty inventory. The caller owns the memory budget
+for whole files and concurrent buffers. Trained 12-layer execution and
+model parity remain unverified.

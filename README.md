@@ -10,7 +10,8 @@ the vectors to rank passages.
 [role-specific token embeddings](DESIGN.md#embedding-contract-v1). It checks supplied
 [SafeTensors bytes](affinity/tensors.blood) and applies [Late byte-pair rules](affinity/late.blood)
 to ASCII or caller-normalized, pre-split text. A [scalar kernel](affinity/projection.blood)
-projects and normalizes supplied hidden states. Raw Unicode processing and full
+projects and normalizes supplied hidden states. The private [CPU stack](affinity/stack.blood)
+runs two serialized synthetic layers. Raw Unicode processing and trained
 model inference remain open.
 
 See [How the phren0logy Blood projects fit together](docs/blood-ecosystem.md)

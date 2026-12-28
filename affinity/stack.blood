@@ -1,0 +1,82 @@
+namespace affinity
+
+/// Keep payloads indexed. Materialize one layer at a time.
+priv struct Stack {
+    priv base: Tensors
+    priv projection: Tensors
+    priv layers: u64
+    priv rotary: u64
+}
+
+priv fn pinned_stack(move base: Vec<u8>, move projection: Vec<u8>) -> Stack fails { TensorError } {
+    Stack {
+        base: Tensors.open(move base, base_specs(), 1048576)?,
+        projection: Tensors.open(move projection, projection_specs(), 1048576)?,
+        layers: 12, rotary: 64
+    }
+}
+
+priv fn weight(t: Tensors, name: str, rank: u64, limit: u64) -> Matrix fails { TensorError, MatrixError } {
+    let entry = t.spans.get_view(name) ?? { fail .Missing }
+    if entry.dtype != "F32" { fail .Dtype }
+    let dims = entry.shape.view_of()
+    if dims.len() != rank || rank < 1 || rank > 3 { fail .Shape }
+    if rank == 3 && dims[1] != 1 { fail .Shape }
+    let rows: u64 = if rank == 1 { 1 } else { dims[0] }
+    let width = dims[rank - 1]
+    let bytes = t.file[entry.start..entry.end]
+    if bytes.len() > limit { fail .OverBudget }
+    let values: Vec<f32> = Vec.from_fn(bytes.len() / 4) { i =>
+        std.f32.from_bits(std.bytes.load_u32_le(bytes, i * 4))
+    }
+    Matrix.from_vec(rows, width, move values, limit)?
+}
+
+priv fn run_layer(stack: Stack, i: u64, input: Matrix, limit: u64) -> Matrix fails { TensorError, MatrixError, GateError } {
+    let layer = "language_model.layers.$i"
+    let pre = weight(stack.base, "$layer.input_layernorm.weight", 1, limit)?
+    let mlp = Mlp {
+        post: weight(stack.base, "$layer.post_attention_layernorm.weight", 1, limit)?,
+        gate: weight(stack.base, "$layer.mlp.gate_proj.weight", 2, limit)?,
+        up: weight(stack.base, "$layer.mlp.up_proj.weight", 2, limit)?,
+        down: weight(stack.base, "$layer.mlp.down_proj.weight", 2, limit)?
+    }
+    if i % 2 == 0 {
+        let a = "$layer.linear_attn"
+        let delta = DeltaLayer {
+            pre: move pre, mlp: move mlp,
+            input: DeltaInput {
+                qkv: weight(stack.base, "$a.in_proj_qkv.weight", 2, limit)?,
+                convolution: weight(stack.base, "$a.conv1d.weight", 3, limit)?,
+                a: weight(stack.base, "$a.in_proj_a.weight", 2, limit)?,
+                b: weight(stack.base, "$a.in_proj_b.weight", 2, limit)?,
+                log_rate: weight(stack.base, "$a.A_log", 1, limit)?,
+                bias: weight(stack.base, "$a.dt_bias", 1, limit)?
+            },
+            z: weight(stack.base, "$a.in_proj_z.weight", 2, limit)?,
+            gain: weight(stack.base, "$a.norm.weight", 1, limit)?,
+            output: weight(stack.base, "$a.out_proj.weight", 2, limit)?
+        }
+        return apply_delta(delta, input, limit)?
+    }
+    let a = "$layer.self_attn"
+    let full = FullLayer {
+        pre: move pre, mlp: move mlp, rotary_width: stack.rotary,
+        query_gate: weight(stack.base, "$a.q_proj.weight", 2, limit)?,
+        key: weight(stack.base, "$a.k_proj.weight", 2, limit)?,
+        value: weight(stack.base, "$a.v_proj.weight", 2, limit)?,
+        query_norm: weight(stack.base, "$a.q_norm.weight", 1, limit)?,
+        key_norm: weight(stack.base, "$a.k_norm.weight", 1, limit)?,
+        output: weight(stack.base, "$a.o_proj.weight", 2, limit)?
+    }
+    apply_layer(full, input, limit)?
+}
+
+priv fn run_stack(stack: Stack, ids: [u64], move info: Metadata, limit: u64) -> Embedding fails { TensorError, MatrixError, GateError, EmbeddingError, ProjectionError } {
+    let hidden = token_rows(stack.base, ids, limit)?
+    for i in 0..stack.layers { hidden = run_layer(stack, i, hidden, limit)? }
+    let gain = weight(stack.base, "language_model.norm.weight", 1, limit)?
+    let norm = rms(hidden, gain, limit)?
+    let projection = weight(stack.projection, "linear.weight", 2, limit)?
+    project(norm, projection, move info, limit)?
+}
