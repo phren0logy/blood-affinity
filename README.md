@@ -6,8 +6,9 @@ library for producing token embeddings. The first planned target is
 on CPU. [Avidity](https://github.com/phren0logy/blood-avidity) will use
 the vectors to rank passages.
 
-**Current scope** · The library checks the scalar count of a nonempty token
-matrix. Model loading, tokenization and inference are future work.
+**Current scope** · Affinity validates finite row-major matrices and
+[role-specific token embeddings](DESIGN.md#embedding-contract-v1). Model
+loading, tokenization and inference are future work.
 
 See [How the phren0logy Blood projects fit together](docs/blood-ecosystem.md)
 for independent uses and planned integrations.

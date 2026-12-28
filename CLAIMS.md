@@ -1,8 +1,14 @@
 # Claims and evidence
 
-Baseline revision of [affinity/lib.blood](affinity/lib.blood) is Git blob
-`9df423bea1d1b5800816c233364e931bf633c6f9`. Blood 0.0.26, no package
-dependencies. Replay with `blood run workflow.main -- verify`.
+Blood 0.0.26 (#9278c48e), no package dependencies. Replay with
+`blood run workflow.main -- verify`. Local source revisions by Git blob follow.
+
+| File | Blob |
+| --- | --- |
+| [Matrix](affinity/lib.blood) | `6c7d4487ce913b994bb8d6133f0b13bb61577408` |
+| [Embedding](affinity/embedding.blood) | `cec888eb53f478b220bb9bcd8cc1a0fb7ce530e7` |
+| [Matrix tests](affinity/lib_tests.blood) | `3f3009a4c23b43b4848003ecf40f0b38b577555c` |
+| [Embedding tests](affinity/embedding_tests.blood) | `b0f2516234f9fe4c94b2a59e7c948e0eb7b420e7` |
 
 ## Observed · Token matrix element count
 
@@ -21,8 +27,57 @@ These seven examples cover selected boundaries. No exhaustive exploration
 or formal proof has been run. Byte size, allocation limits and data length
 remain unchecked by this helper.
 
+## Observed · Checked storage and embedding interchange
+
+Assume valid Blood slices, checked u64 multiplication and four-byte f32.
+The intended invariant is exact finite rectangular storage within a caller's
+logical payload limit. [Matrix tests](affinity/lib_tests.blood) exercise
+2 × 3 at 24 and 23 bytes, independent copies, second-row order, invalid
+indices 2 and MAX, empty axes, product overflow, byte counts at 2⁶² − 1 and
+2⁶² elements, short and trailing buffers, NaN and both infinities.
+Huge shapes use empty inputs. No huge allocation was attempted.
+The borrowed subrange test places NaN and infinity outside a 2 × 2 slice,
+clears the source after construction and checks all four stored values.
+Zero VM allocation and copy budgets cover rejection at 15 bytes and
+rejection of a shifted slice containing infinity at 16 bytes.
+
+[Embedding tests](affinity/embedding_tests.blood) check the four
+[axes-v1 examples](DESIGN.md#shared-synthetic-examples), missing identifiers,
+position counts and ordering, clipping and per-row squared norm tolerance.
+Single components 1 ± 0.000004 pass unchanged and 1 ± 0.000006 fail.
+A leading 1 followed by 300 components of 0.0002 adds about 0.000012 to
+the squared norm and must fail even though f32 accumulation could lose
+each term. Position provenance and space identity rely on the producer.
+Validation cannot authenticate those declarations.
+
+“widen before squaring at the upper unit tolerance” checks rows
+`(1 + 82/2²⁴, k/2²⁴)` for k = 7954 and 7955. In units of 2⁻⁴⁸ the
+exact squared norm excess is 82 × 2²⁵ + 82² + k². Only the first fits
+within 2⁴⁸ / 100000. Temporarily squaring in f32 before widening caused
+the rejection assertion to fail in the VM. Restoring f64 products passed.
+
+The adjacent f32 test accepts 1 + 82/2²⁴ and 1 − 83/2²⁴ and rejects
+1 ± 84/2²⁴. Adding a second component of 2⁻¹³ brings the low rejected
+row inside tolerance. A component of 2⁻¹⁴ leaves it outside. The binary
+fraction test checks exact excesses of 34 × 2⁻²² and 42 × 2⁻²² on
+opposite sides of the threshold. These fixtures ran on Linux x86-64
+with both Blood engines. The macOS arm64 review covered public baseline
+`692b886fc33d70468e952e9aba60c9c617b99699` only. Blood was unavailable
+there, so native macOS behavior remains unverified.
+
+## Observed · Moving projected rows
+
+“adopt two projected rows without allocating or copying a buffer” in
+[embedding tests](affinity/embedding_tests.blood) places zero heap allocation
+and buffer copy budgets around adoption and validation of two preallocated
+128-component rows and metadata. The vector reserves 512 components
+for 256 values under a 1,024-byte logical payload limit. The VM accepted the move path. Temporarily
+substituting the copying constructor triggered `heap_budget_exceeded` in
+the VM. This is a budget check on one fixture. It excludes input construction,
+spare capacity, allocator overhead and process memory. No speedup measured.
+
 ## Open work
 
-Model loading, tokenizer compatibility, CPU numerical parity, retrieval
-quality and GPU performance have no evidence yet. Record independent fixture
-provenance, assumptions, bounds and gaps before making claims.
+No exhaustive proof or joint package run. Model loading, tokenization, CPU
+numerical parity, retrieval quality and GPU performance remain unverified.
+The synthetic examples provide no evidence of real-model accuracy.

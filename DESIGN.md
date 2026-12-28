@@ -16,48 +16,99 @@ Avidity can exercise MaxSim with invented vectors while Affinity works on
 numerical correctness. Keep the lexical path usable without Affinity or
 weights. Agree on exported Blood types with Avidity before integration.
 
-## Proposed encoder contract
+## Embedding contract v1
 
-The caller supplies an explicitly loaded model, a role (query or document)
-and text. Keep file access in the loader. Encoding uses only supplied inputs.
-Never fetch weights automatically or log text, token IDs or vectors.
+Affinity and Avidity test this interface independently. Lexical retrieval
+requires neither an encoder nor a model. Future encoding takes an explicitly
+loaded model, a role and authorized text. Keep file access in the loader.
+Reject empty effective input. Never fetch assets implicitly.
 
-Return a dense row-major matrix of retained token vectors. Include the row
-count, width, role, model revision and a compatibility identifier covering
-the embedding space and preprocessing. Record the mapping from retained rows
-to token positions. Preserve token order. Make truncation explicit. Reject
-unsupported roles, empty effective input, invalid shapes, nonfinite values
-and incompatible model metadata with typed errors.
+[Matrix](affinity/lib.blood) owns a dense row-major buffer. Pass positive
+u64 rows and width, exactly rows × width finite f32 values and a u64 byte
+limit. `Matrix.new` checks the borrowed slice before copying it.
+`Matrix.from_vec` takes ownership of an existing vector. Both check the
+element product and its four-byte scaling before accepting storage. The limit
+covers logical scalar bytes only. Callers budget their input, spare capacity,
+metadata and temporary buffers separately. Read dimensions with `rows()`
+and `width()`, borrow the flat slice with `values()` or one row with
+`row(index)?`. Invalid indices and rejected construction return `MatrixError`.
 
-The first target is 128 components per retained token. Check the pinned model
-configuration before accepting it. Test shape handling independently with
-other widths. Avidity checks compatibility before scoring. Equal width alone
-does not establish that two encoders share a space.
+[Embedding.new](affinity/embedding.blood) consumes a Matrix and Metadata.
+Read the validated pair through `matrix()` and `metadata()`. Invalid metadata
+or normalization returns `EmbeddingError`. No partial result is exposed.
+
+- `role` is `Role.Query` or `Role.Document`. Each retained row has one
+  strictly increasing u64 entry in `positions`. Count from zero in the
+  role-formatted sequence before filtering, including prefixes and special
+  tokens and excluding padding. Gaps are valid. `truncated` reports clipping.
+- Widen each component to f64 before squaring. Sum left to right per row
+  and require absolute deviation from 1 of at most 0.00001. Preserve the
+  original components. Neither side silently normalizes them.
+- Supply nonempty strings for the side's `model_revision` and the pair's
+  `space_id`. The latter identifies both encoder revisions, tokenizer,
+  role preprocessing, projection and normalization. Avidity requires query
+  then document, equal width and exact space ID equality before scoring.
+  Reject incompatible pairs with typed errors and no partial scores.
+
+Fibril checks authorization and freshness before embedding and before use.
+Keep text, positions, vectors and search state local, unlogged and outside
+replication. Discard stale results after relevant replay, revocation, source
+or space changes. Regenerate only from currently authorized inputs with
+pinned assets. Replay never restores grants or vectors.
+
+### Shared synthetic examples
+
+All examples use space `axes-v1`, revision `toy-1`, width 2 and
+`truncated = false`. [Producer tests](affinity/embedding_tests.blood)
+check the rows and metadata. Avidity independently sums the best f64 dot
+product for each query row, including negative maxima.
+
+| Role and example | Positions | Flat values | Expected signed MaxSim |
+| --- | --- | --- | --- |
+| Query | [1,3] | [1,0,0,1] | — |
+| Document both | [2,5] | [1,0,0,1] | 2 |
+| Document x | [2] | [1,0] | 1 |
+| Document minus-x | [2] | [-1,0] | −1 |
+
+### Design references
+
+The [inference trial](https://github.com/phren0logy/blood-language-experiments/blob/35bd6fb1749dd78eba8d8f3c74858fad2036f040/docs/inference.md)
+identifies Heddly as the application predecessor. Its
+[Context provider](https://github.com/phren0logy/heddly/blob/cf0a18234c72e40829770033c46b265235dfc3d3/src/embed.rs)
+checks batch shape and normalizes one 1,024-component vector per input.
+Its [semantic tests](https://github.com/phren0logy/heddly/blob/cf0a18234c72e40829770033c46b265235dfc3d3/tests/semantic.rs)
+exercise invalid, zero and wrong-width responses. Keep explicit shape and
+numeric checks. Leave provider fallback, cache management and ranking
+outside Affinity. A Context index cannot supply Late token vectors.
+
+Perplexity Late 0.6B is the target format. Its
+[module sequence](https://huggingface.co/perplexity-ai/pplx-embed-v2-late-0.6b/blob/7bba8e7cf2075dec747fa8557f41eb90e70361ed/modules.json)
+applies a [1,024 to 128 projection](https://huggingface.co/perplexity-ai/pplx-embed-v2-late-0.6b/blob/7bba8e7cf2075dec747fa8557f41eb90e70361ed/1_Dense/config.json),
+a [document punctuation mask](https://huggingface.co/perplexity-ai/pplx-embed-v2-late-0.6b/blob/7bba8e7cf2075dec747fa8557f41eb90e70361ed/2_MultiVectorMask/config.json)
+and normalization. Retain position gaps and check each row independently.
+A retained row costs 512 scalar bytes at this width. Moving the flat Blood
+buffer into the embedding avoids another payload copy as token counts grow.
+The generic matrix accepts other widths for independent experiments.
+The future model loader must check the pinned configuration.
 
 ## Next thread
 
-1. **Matrix storage.** Start in [affinity/lib.blood](affinity/lib.blood).
-   The existing helper checks element counts only. Add a validated matrix
-   constructor over supplied values. Check byte arithmetic and memory budgets
-   before allocation. Reject short and trailing buffers, NaN and infinity.
-   For a 2 by 3 matrix containing 1 through 6, require the second row to
-   equal 4, 5, 6. Test an invalid row without trapping.
-2. **Local assets.** Pin a model revision and inventory its configuration,
+1. **Local assets.** Pin a model revision and inventory its configuration,
    tokenizer and required tensors. Evaluate first-party Blood packages before
    implementing helpers. Read tiny invented SafeTensors fixtures first.
    Validate lengths, offsets, overlaps, shapes, dtypes and required keys
    before exposing any tensor. Keep actual weights outside the checkout.
-3. **Tokenizer.** Compare exact IDs, role prefixes, special tokens, truncation
+2. **Tokenizer.** Compare exact IDs, role prefixes, special tokens, truncation
    and document punctuation masking against independent reference cases.
    Include whitespace, composed Unicode and long inputs. Record the source
    and revision for every reference fixture.
-4. **CPU reference.** Verify the selected model's layer order and dimensions.
+3. **CPU reference.** Verify the selected model's layer order and dimensions.
    Test attention, recurrent updates, projection and normalization separately
    on small hand-computed examples. Compare intermediate outputs and final
    vectors with independently published or user-supplied reference data.
    Set absolute and relative tolerances per precision before comparing.
    Record discrepancies and leave parity inconclusive if evidence is missing.
-5. **Integration.** Pin a tested revision in Avidity and compare rankings
+4. **Integration.** Pin a tested revision in Avidity and compare rankings
    against its synthetic MaxSim baseline and frozen lexical evaluation.
    Avidity owns the proposed adoption gate of a ten percentage point gain
    in top-five source recall on at least 50 held-out paraphrased questions.
