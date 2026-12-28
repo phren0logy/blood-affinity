@@ -132,3 +132,29 @@ Use [AGENTS.md](AGENTS.md) and update [CLAIMS.md](CLAIMS.md) with each
 material change. Keep normal verification tiny and independent of weights.
 Use separate opt-in Blood workflows for real-model comparisons and profiling.
 A passing shape test says nothing about a model's numerical accuracy.
+
+## Asset boundary and ownership review
+
+At producer revision `434e31a`, [Avidity's joint caller](https://github.com/phren0logy/blood-avidity/blob/3c39df1fd4d5140281b142b34d2f908e7376b740/lab/axes_tests.blood)
+moves values through Matrix.from_vec and borrows the checked Embedding for
+scoring. Keep Matrix.new for borrowed subranges whose owner may reuse the
+input. Both paths share validation. Only Embedding checks row norms and
+positions. No consumer conversion or ranking logic belongs in the loader.
+
+[Tensors.open](affinity/tensors.blood) takes ownership of supplied bytes,
+an exact trusted TensorSpec inventory and a header byte limit. File access
+and total file budgeting belong to the caller. Blood's GGUF package handles
+another format. The standard little-endian reader and strict JSON cursor
+suffice for this [SafeTensors subset](https://github.com/huggingface/safetensors#format).
+Read dimensions and offsets directly from cursors, validate complete coverage
+in offset order and return borrowed raw byte slices by name. Require positive
+rank and axes, F32, F16 or BF16 and unique names. Reject extra fields except
+the optional string metadata map. The parser checks structure only. Numeric
+decoding and finite checks belong to the future tensor consumer.
+
+Pin Late 0.6B at `7bba8e7cf2075dec747fa8557f41eb90e70361ed`.
+The [text configuration](https://huggingface.co/perplexity-ai/pplx-embed-v2-late-0.6b/blob/7bba8e7cf2075dec747fa8557f41eb90e70361ed/config.json)
+lists 12 alternating linear/full attention layers with hidden size 1,024.
+Use the explicit layer list when resolving the interval field of 4.
+The repository separates model.safetensors and 1_Dense/model.safetensors.
+Their exact key inventories and stored dtypes still need independent checks.

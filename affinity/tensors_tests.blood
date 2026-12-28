@@ -1,0 +1,76 @@
+namespace affinity
+
+priv fn fixture(header: str, count: u64) -> Vec<u8> {
+    let b = std.bytes.Bytes.new()
+    b.push_u64_le(header.len())
+    b.push_str(header)
+    for i in 0..count { b.push_byte(i.to_u8()) }
+    b.into_vec()
+}
+
+priv fn inventory() -> Vec<TensorSpec> {
+    [
+        TensorSpec { name: "x", dtype: "F32", shape: [1, 2] },
+        TensorSpec { name: "y", dtype: "BF16", shape: [2] }
+    ]
+}
+
+priv fn pair(offsets: str) -> str {
+    "{\"y\":{\"dtype\":\"BF16\",\"shape\":[2],\"data_offsets\":$offsets},\"__metadata__\":{\"format\":\"toy\"},\"x\":{\"dtype\":\"F32\",\"shape\":[1,2],\"data_offsets\":[0,8]}}  "
+}
+
+test "tensor views use payload offsets independent of header order" {
+    let header = pair("[8,12]")
+    let t = Tensors.open(fixture(header, 12), inventory(), header.len())?
+    let x: Vec<u8> = [0,1,2,3,4,5,6,7]
+    let y: Vec<u8> = [8,9,10,11]
+    assert t.bytes("x")? == x.view_of()
+    assert (try t.bytes("z")) is .Err(.Missing)
+    assert t.bytes("y")? == y.view_of()
+}
+
+test "header bounds and strict document framing" {
+    let h = pair("[8,12]")
+    assert (try Tensors.open(fixture(h, 12), inventory(), h.len() - 1)) is .Err(.Header)
+    assert (try Tensors.open([0,0,0], inventory(), 128)) is .Err(.Header)
+    assert (try Tensors.open([255,255,255,255,255,255,255,255,123], inventory(), std.u64.MAX)) is .Err(.Header)
+    assert (try Tensors.open([2,0,0,0,0,0,0,0,123,255], inventory(), 128)) is .Err(.Header)
+    for bad in ["", " {}", "{", "{}{}", "{\"__metadata__\":{\"a\":1}}", "{\"x\":true}"] {
+        assert (try Tensors.open(fixture(bad, 0), inventory(), 512)) is .Err(.Header)
+    }
+}
+
+test "reject overlaps gaps reversed ranges wrong sizes and trailing data" {
+    for offsets in ["[7,11]", "[9,13]", "[12,8]", "[8,11]", "[8]", "[8,12,12]"] {
+        assert (try Tensors.open(fixture(pair(offsets), 13), inventory(), 512)) is .Err(.Layout)
+    }
+    let h = pair("[8,12]")
+    assert (try Tensors.open(fixture(h, 11), inventory(), 512)) is .Err(.Layout)
+    assert (try Tensors.open(fixture(h, 13), inventory(), 512)) is .Err(.Layout)
+}
+
+test "validate exact names dimensions and scalar types before exposure" {
+    let h = pair("[8,12]")
+    assert (try Tensors.open(fixture("{}", 0), inventory(), 512)) is .Err(.Missing)
+    let specs = inventory()
+    specs[1].name = "x"
+    assert (try Tensors.open(fixture(h, 12), specs, 512)) is .Err(.Inventory)
+    specs[1].name = "z"
+    assert (try Tensors.open(fixture(h, 12), specs, 512)) is .Err(.Inventory)
+    specs[1].name = "y"
+    specs[1].dtype = "F16"
+    assert (try Tensors.open(fixture(h, 12), specs, 512)) is .Err(.Dtype)
+    specs[1].dtype = "BF16"
+    specs[0].shape = [2, 1]
+    assert (try Tensors.open(fixture(h, 12), specs, 512)) is .Err(.Shape)
+    specs[0].shape = [std.u64.MAX]
+    assert (try Tensors.open(fixture(h, 12), specs, 512)) is .Err(.Shape)
+}
+
+test "duplicate decoded names and repeated attributes are rejected" {
+    let h = pair("[8,12]")
+    let duplicate = h.replace("\"x\":", "\"\\u0079\":")
+    assert (try Tensors.open(fixture(duplicate, 12), inventory(), 512)) is .Err(.Inventory)
+    let repeated = h.replace("\"dtype\":\"F32\"", "\"dtype\":\"F32\",\"dtype\":\"F32\"")
+    assert (try Tensors.open(fixture(repeated, 12), inventory(), 512)) is .Err(.Header)
+}

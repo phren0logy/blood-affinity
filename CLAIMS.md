@@ -81,3 +81,16 @@ spare capacity, allocator overhead and process memory. No speedup measured.
 No exhaustive proof or joint package run. Model loading, tokenization, CPU
 numerical parity, retrieval quality and GPU performance remain unverified.
 The synthetic examples provide no evidence of real-model accuracy.
+
+## Observed · SafeTensors structural checks
+
+Blood 0.0.26, [parser](affinity/tensors.blood) blob
+`9f8ae0a4882b551e049158620cfb13fa403e2b70`,
+[tests](affinity/tensors_tests.blood) blob
+`0884bcf44d7db0a31eeafdee241bc788aa1b1ce4`.
+Given trusted exact specs and a caller-bounded input, only expose complete
+nonoverlapping payloads. Five invented tests exercise a 12-byte payload,
+reordered keys, escaped duplicates, repeated attributes, header limits,
+malformed framing, sizes, gaps, overlaps, shapes, types and missing names.
+The header limit bounds encoded bytes only. No exhaustive parser proof,
+file authenticity, numerical validation or real asset compatibility claimed.
