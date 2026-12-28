@@ -139,9 +139,9 @@ The regex dependency is pinned at Blood commit
 ## Observed · Single-head arithmetic
 
 Blood 0.0.26, [kernels](affinity/attention.blood) blob
-`f126ba659cc48d6075a2ea985c4ae2bf6c2442e4`,
+`a26b9cfe6fd9f5a2944e9c28fcd34bc0371412cc`,
 [tests](affinity/attention_tests.blood) blob
-`3d0e237d2c41e8824fefa4667b3b41fbf8ca13d0`.
+`c67e56bc7d83cdd9838c8f77e32fb161e0d29747`.
 Assume finite unpadded rows, prepared queries and keys, zero initial
 state and decay and update gates in [0,1]. Full attention includes later
 rows. For logits (0,1), require absolute error below 1e−7 against the
@@ -167,9 +167,9 @@ writes (2,2) and (4,6), averages to (3,4), rotates and normalizes to
 ## Observed · Miniature full-attention layer
 
 Blood 0.0.26, [layer](affinity/layer.blood) blob
-`db0024d3664e437a112ee99df9470d092a95c14d`,
+`4637410fc60e072be5a789904e86b0a11225a9ff`,
 [tests](affinity/layer_tests.blood) blob
-`c49f6dd459a697e16c1c27bea3bed0bc075cd669`.
+`1f43782ffce7529c907ffce578e053cd65c26c60`.
 For inputs (1,±1), zero queries, keys and gate logits, unit gains and
 identity remaining matrices, an independent Blood f64 calculation on Strix
 gave attention residuals (1 + 0.5/√1.000001, ±1). Divide each by its RMS
@@ -202,3 +202,13 @@ of one radian within 1e−7, frequency 16 against its small-angle approximation
 within 1e−10 and the remaining 192 channels exactly. A two-dimensional test
 checks the off-diagonal attention result within 1e−6 and rejects odd or
 oversized widths. These selected coordinates give no long-context bound.
+
+## Observed · Grouped attention
+
+Blood 0.0.26, layer and attention blobs above. Require integral nonempty
+groups and independent per-head scores. [Attention tests](affinity/attention_tests.blood)
+check four queries against two key heads with opposite preferences and
+equal logits, 47 versus 48 bytes, invalid widths and grouping, and every
+output channel in an 8:2 one-token case at width 256. [Layer tests](affinity/layer_tests.blood)
+exercise opposite saturated gates and per-head normalization and rotation
+within 1e−6. No trained multi-head comparison has run.

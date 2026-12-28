@@ -287,7 +287,7 @@ validation because callers can construct views outside Affinity.
 
 ## Miniature layer
 
-The private [single-head layer](affinity/layer.blood) consumes checked
+The private [grouped layer](affinity/layer.blood) consumes checked
 matrices. It applies offset RMSNorm, packed query and output gate projection,
 key and value projection, query and key normalization, full attention,
 sigmoid gating, output projection and a residual. A second offset RMSNorm
@@ -295,7 +295,7 @@ feeds SwiGLU and the second residual. The existing project function handles
 final row selection and normalization. Keep all input rows until mixing ends.
 The byte limit applies per matrix operation, including attention scratch,
 and excludes other live matrices. The original two-row oracle uses zero rotary dimensions.
-Grouped heads and the full hybrid stack remain open.
+The full hybrid stack remains open.
 
 ## Token lookup review
 
@@ -315,3 +315,13 @@ contiguous unpadded text all axes share the same position, so their
 interleaving does not change the angle. Reuse local query and key storage.
 A failure discards these temporary matrices and leaves caller inputs intact.
 No image, cache-offset or mixed-position handling is assumed.
+
+## Grouped attention
+
+The miniature and grouped fixtures now share one full-attention kernel.
+Infer head width from query normalization weights and require matching
+key normalization. Each query head has adjacent query and gate blocks.
+Normalize and rotate each head separately. Query head h reads key and
+value head floor(h / group size). Keep K and V compact, reuse one score
+row and concatenate results in query order before the output projection.
+The one-head case uses the same indexing. No changes to Avidity.

@@ -91,7 +91,8 @@ test "Late text rotary pairs split halves and leaves 192 pass-through channels" 
     let different: Vec<f32> = Vec.filled(512, 0.0)
     different[288] = 1.0
     let k = Matrix.from_vec(2, 256, move different, 2048)?
-    rotate_text(mut q, mut k, 64)?
+    rotate_text(mut q, 256, 64)?
+    rotate_text(mut k, 256, 64)?
     assert q.row(0)?[0] == 3.0
     assert (q.row(1)?[0].to_f64() - 0.5403023058681398).abs() < 0.0000001
     assert (q.row(1)?[32].to_f64() - 0.8414709848078965).abs() < 0.0000001
@@ -120,4 +121,27 @@ test "rotate before attention and reject partial pairs" {
     let cross = 0.5 / (0.5 + eps).sqrt() / (1.0 + gap.exp())
     assert (out.row(0)?[1].to_f64() - cross).abs() < 0.000001
     assert (out.row(1)?[0].to_f64() - cross).abs() < 0.000001
+}
+
+test "two gated queries reuse a single value with independent gate channels" {
+    let layer = mini_layer()?
+    layer.query_norm = Matrix.from_vec(1, 1, [0.0], 4)?
+    layer.key_norm = Matrix.from_vec(1, 1, [0.0], 4)?
+    layer.key = Matrix.from_vec(1, 2, [0.0,0.0], 8)?
+    layer.value = Matrix.from_vec(1, 2, [1.0,0.0], 8)?
+    layer.query_gate = Matrix.from_vec(4, 2, [0.0,0.0, 1000.0,0.0, 0.0,0.0, -1000.0,0.0], 32)?
+    let x = Matrix.from_vec(1, 2, [1.0,1.0], 8)?
+    let expected: Vec<f64> = [1.999999500000375,1.0]
+    assert close_rows(mix(layer,x,16)?, expected)
+    layer.key_norm = Matrix.from_vec(1, 2, [0.0,0.0], 8)?
+    assert (try mix(layer,x,16)) is .Err(.InvalidShape)
+}
+
+test "normalization and rotation restart at each head" {
+    let x = Matrix.from_vec(2,4,[1.0,1.0,3.0,-3.0, 1.0,1.0,3.0,-3.0],32)?
+    let offset = Matrix.from_vec(1,2,[0.0,0.0],8)?
+    normalize_heads(mut x, offset)?
+    rotate_text(mut x,2,2)?
+    let expected: Vec<f64> = [1.0,1.0,1.0,-1.0, -0.301168679,1.381773291,1.381773291,0.301168679]
+    assert close_rows(x, expected)
 }
