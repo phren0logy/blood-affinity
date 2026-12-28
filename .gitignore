@@ -1,0 +1,14 @@
+.blood/
+*.exe
+*.dll
+*.pdb
+*.lib
+*.exp
+*.o
+*.obj
+
+# Local model assets and disposable runs
+/weights/
+/.affinity-lab/
+*.safetensors
+*.gguf

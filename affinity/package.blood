@@ -1,0 +1,4 @@
+Package {
+    name: "affinity"
+    version: "0.1.0"
+}

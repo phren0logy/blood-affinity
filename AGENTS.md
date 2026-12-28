@@ -1,0 +1,76 @@
+This is a Blood workspace (`workspace.blood` lists member packages).
+Run `blood guide` for syntax/laws, `blood guide std` for typed stdlib signatures, and `blood guide list` for all topics.
+Run `blood check` and `blood test` after edits (both auto-sync disk).
+
+## Affinity workflow
+
+Read the [pinned Blood skill](.agents/skills/blood/SKILL.md) and
+[design handoff](DESIGN.md). Keep the library in-process and CPU-first.
+Avidity owns ranking. Use invented data and disposable fixtures. Keep weights,
+real inputs and large outputs out of Git, normal tests and diagnostics.
+Require independent numerical evidence before claiming model parity.
+
+Run `blood run workflow.main -- verify` from the root before finishing.
+It performs a frozen fetch, check, uncached tests and lint. Affinity ships
+a library. Add build steps for any future binaries. Update [CLAIMS.md](CLAIMS.md)
+when changing guarantees or their evidence.
+
+Start projects with `blood new`. Pin the compiler, commit its complete
+`share/skill` as `.agents/skills/blood/` with the upstream license and extend
+the generated AGENTS.md with the local skill link and these conventions.
+
+### Implementation and dependencies
+
+- Load the pinned Blood skill before planning, reviewing or editing. Prefer
+  the pinned guide when upstream instructions differ. Check `blood guide std`,
+  `blood guide packages`, `blood guide style` and `blood guide testing` first.
+  Follow `blood guide upgrading` and refresh the skill and license on upgrades.
+- Use idiomatic Blood for implementation, dependencies, fixtures, generators,
+  tests, process drills and automation. Only a compelling cryptography or
+  security need can justify an exception. Before introducing one, document
+  its rationale, scope, Blood replacement and removal checks in
+  `lab/REPLACEMENTS.md`.
+- Prefer first-party packages and typed services with replaceable layers.
+  Pin external sources and keep durable formats and regression fixtures
+  under project control. Commit `package.lock` with dependency changes and
+  verify `blood pkg fetch --frozen` in a fresh checkout when applicable.
+
+### Everyday verification
+
+- Write native Blood tests against independently derived expectations for
+  observable behavior. Use invented, disposable data. Cover boundaries,
+  invalid input and unchanged state after rejected writes.
+- Run focused tests while iterating. When working in parallel, agree on
+  interfaces and assign separate files. After integration, run one Blood
+  workflow on a stable checkout for checks, uncached tests, lint and applicable
+  builds. Repeat the workflow if later edits supersede its results.
+
+### Guarantees and evidence
+
+- For each material guarantee, state the invariant and assumptions before
+  choosing bounds. Maintain `CLAIMS.md` with bounds, revision, toolchain,
+  links to executable evidence and remaining gaps. Label results proved,
+  sampled, observed or inconclusive.
+- Use Blood's `verify` package for protocol and state-machine guarantees,
+  including concurrency, convergence and liveness. Exercise real code or use
+  `Spec.conform` against an independent model. Include proofs in the uncached
+  workflow. Require `assert_proved()` and finite exhaustion for bounded proofs.
+  Assert known state and edge counts and review changes. Leave missing proofs,
+  cutoffs and sampled runs open as proof gaps.
+- Use Blood Oath for supported pure contracts when the compiler and IR match.
+  Replay certificates against the same source. Include a failing negative
+  control. For mutation tests, require the intended assertion to fail.
+  Compilation failures and timeouts do not count.
+
+### Additional checks by risk and toolchain compatibility
+
+- Use seeded VM tests for generated histories and schedules, and Coag for
+  longer campaigns. Save the revision, toolchain, seed or replay token and
+  failing invariant. Replay serially, minimize the corpus and preserve each
+  failure as a named regression.
+- Use MemFs or SimFs for deterministic fault injection. Exercise actual
+  locking, process termination and restart with disposable files. Neither
+  simulated faults nor process kills establish power-loss safety.
+- Compare `blood bench` and `blood profile` runs on the same machine with
+  matched workloads and compiler versions. Report cumulative allocation,
+  peak process memory and retained data separately when measured.

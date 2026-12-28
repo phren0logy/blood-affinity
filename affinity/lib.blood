@@ -1,0 +1,25 @@
+namespace affinity
+
+/// Number of scalar elements in a nonempty token matrix.
+/// Empty axes and products that cannot fit in u64 have no valid count.
+pub fn element_count(tokens: u64, width: u64) -> Option<u64> {
+    if tokens == 0 || width == 0 { return .None }
+    let count = tokens.checked_mul(width) ?? { return .None }
+    .Some(count)
+}
+
+test "three tokens of width 128 occupy 384 elements" {
+    assert element_count(3, 128) == .Some(384)
+}
+
+test "either empty axis is rejected" {
+    assert element_count(0, 128) is .None
+    assert element_count(1, 0) is .None
+    assert element_count(0, 0) is .None
+}
+
+test "the largest count fits but the next power of two is rejected" {
+    assert element_count(std.u64.MAX, 1) == .Some(std.u64.MAX)
+    assert element_count(4294967296, 4294967296) is .None
+    assert element_count(std.u64.MAX, 2) is .None
+}
