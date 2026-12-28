@@ -167,9 +167,9 @@ writes (2,2) and (4,6), averages to (3,4), rotates and normalizes to
 ## Observed · Miniature full-attention layer
 
 Blood 0.0.26, [layer](affinity/layer.blood) blob
-`ad344e71c902e088938ad59538dfd3886cb09dba`,
+`db0024d3664e437a112ee99df9470d092a95c14d`,
 [tests](affinity/layer_tests.blood) blob
-`364797bc712368ade9365df3169d07dbc8a7dbcc`.
+`c49f6dd459a697e16c1c27bea3bed0bc075cd669`.
 For inputs (1,±1), zero queries, keys and gate logits, unit gains and
 identity remaining matrices, an independent Blood f64 calculation on Strix
 gave attention residuals (1 + 0.5/√1.000001, ±1). Divide each by its RMS
@@ -193,3 +193,12 @@ Selecting the NaN row fails. Other cases cover repeated IDs, MAX, same-size
 wrong rank or dtype, 15 versus 16 output bytes and reuse after rejection.
 The updated header probe passed against the two previously captured JSON
 slices. No payload verification outside selected rows or peak memory claim.
+
+## Observed · Text rotary encoding
+
+The layer sources above include a 256-component basis test at positions
+zero and one. It checks the first angular frequency against sine and cosine
+of one radian within 1e−7, frequency 16 against its small-angle approximation
+within 1e−10 and the remaining 192 channels exactly. A two-dimensional test
+checks the off-diagonal attention result within 1e−6 and rejects odd or
+oversized widths. These selected coordinates give no long-context bound.

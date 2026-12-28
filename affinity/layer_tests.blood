@@ -7,6 +7,7 @@ priv fn identity_pair() -> Matrix fails { MatrixError } {
 priv fn mini_layer() -> FullLayer fails { MatrixError } {
     let zero = Matrix.from_vec(1, 2, [0.0,0.0], 8)?
     FullLayer {
+        rotary_width: 0,
         pre: zero.clone(), post: zero.clone(), query_norm: zero.clone(), key_norm: move zero,
         query_gate: Matrix.from_vec(4, 2, Vec.filled(8, 0.0), 32)?,
         key: Matrix.from_vec(2, 2, Vec.filled(4, 0.0), 16)?,
@@ -78,4 +79,45 @@ test "opposite inputs distinguish packed query and output gate halves" {
     let low = 1.0 + magnitude / (1.0 + v.exp())
     let expected: Vec<f64> = [high, low, -low, -high]
     assert close_rows(mixed, expected)
+}
+
+test "Late text rotary pairs split halves and leaves 192 pass-through channels" {
+    let values: Vec<f32> = Vec.filled(512, 0.0)
+    values[0] = 3.0
+    values[256] = 1.0
+    values[272] = 1.0
+    for i in 320..512 { values[i] = -2.0 }
+    let q = Matrix.from_vec(2, 256, move values, 2048)?
+    let different: Vec<f32> = Vec.filled(512, 0.0)
+    different[288] = 1.0
+    let k = Matrix.from_vec(2, 256, move different, 2048)?
+    rotate_text(mut q, mut k, 64)?
+    assert q.row(0)?[0] == 3.0
+    assert (q.row(1)?[0].to_f64() - 0.5403023058681398).abs() < 0.0000001
+    assert (q.row(1)?[32].to_f64() - 0.8414709848078965).abs() < 0.0000001
+    assert k.row(1)?[0] == -q.row(1)?[32]
+    assert k.row(1)?[32] == q.row(1)?[0]
+    // Frequency 16 of 32 is 1/sqrt(10^7). Its sine differs by less than 6e-12.
+    assert (q.row(1)?[48].to_f64() - 0.000316227766016838).abs() < 0.0000000001
+    for i in 64..256 { assert q.row(1)?[i] == -2.0 }
+}
+
+test "rotate before attention and reject partial pairs" {
+    let layer = mini_layer()?
+    layer.key = identity_pair()?
+    layer.query_gate = Matrix.from_vec(4, 2, [1.0,0.0,0.0,1.0, 0.0,0.0,0.0,0.0], 32)?
+    let input = identity_pair()?
+    layer.rotary_width = 1
+    assert (try apply_layer(layer, input, 32)) is .Err(.InvalidShape)
+    layer.rotary_width = 4
+    assert (try apply_layer(layer, input, 32)) is .Err(.InvalidShape)
+    layer.rotary_width = 2
+    let out = mix(layer, input, 32)?
+    // After a one-radian turn the opposite key contributes a negative logit.
+    let two: f64 = 2.0
+    let eps: f64 = 0.000001
+    let gap = two.sqrt() * (1.0 + 0.8414709848078965) / (1.0 + eps * (1.0 + 2.0 * eps))
+    let cross = 0.5 / (0.5 + eps).sqrt() / (1.0 + gap.exp())
+    assert (out.row(0)?[1].to_f64() - cross).abs() < 0.000001
+    assert (out.row(1)?[0].to_f64() - cross).abs() < 0.000001
 }

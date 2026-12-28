@@ -2,6 +2,7 @@ namespace affinity
 
 /// Single unpadded head. Query projection rows are [query; gate].
 priv struct FullLayer {
+    priv rotary_width: u64
     priv pre: Matrix
     priv query_gate: Matrix
     priv key: Matrix
@@ -86,6 +87,7 @@ priv fn mix(layer: FullLayer, input: Matrix, limit: u64) -> Matrix fails { Matri
     }
     let q = rms(Matrix.from_vec(input.rows(), width, move query, limit)?, layer.query_norm, limit)?
     let k = rms(dense(norm, layer.key, limit)?, layer.key_norm, limit)?
+    rotate_text(mut q, mut k, layer.rotary_width)?
     let v = dense(norm, layer.value, limit)?
     let mixed = full_attention(q, k, v, limit)?
     for i in 0..input.rows() {
@@ -101,4 +103,34 @@ priv fn mix(layer: FullLayer, input: Matrix, limit: u64) -> Matrix fails { Matri
 priv fn apply_layer(layer: FullLayer, input: Matrix, limit: u64) -> Matrix fails { MatrixError } {
     let attention = mix(layer, input, limit)?
     feed_forward(layer, attention, limit)?
+}
+
+/// Contiguous text positions share one coordinate across the three RoPE axes.
+priv fn rotate_text(mut q: Matrix, mut k: Matrix, width: u64) fails { MatrixError } {
+    if q.rows() != k.rows() || q.width() != k.width() || width > q.width() || width % 2 != 0 {
+        fail .InvalidShape
+    }
+    let half = width / 2
+    let theta: f64 = 10000000.0
+    for j in 0..half {
+        let frequency = theta.pow(-j.to_f64() / half.to_f64())
+        for i in 1..q.rows() {
+            let angle = i.to_f64() * frequency
+            let c = angle.cos()
+            let s = angle.sin()
+            let at = i * q.width() + j
+            rotate_pair(mut q, at, at + half, c, s)?
+            rotate_pair(mut k, at, at + half, c, s)?
+        }
+    }
+}
+
+priv fn rotate_pair(mut m: Matrix, a: u64, b: u64, c: f64, s: f64) fails { MatrixError } {
+    let x = m.values[a].to_f64()
+    let y = m.values[b].to_f64()
+    let first = (x * c - y * s).to_f32()
+    let second = (x * s + y * c).to_f32()
+    if !first.is_finite() || !second.is_finite() { fail .Nonfinite }
+    m.values[a] = first
+    m.values[b] = second
 }
