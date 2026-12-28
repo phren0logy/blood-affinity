@@ -1,0 +1,69 @@
+namespace affinity
+
+// Build the ByteLevel alphabet in vocabulary order independently of byte_id.
+priv fn tiny_model(merges: str) -> Vec<u8> {
+    let alphabet = "{\"model\":{\"type\":\"BPE\",\"vocab\":{"
+    let id: u64 = 0
+    for c in 33..324 {
+        if (c >= 127 && c <= 160) || c == 173 { continue }
+        let key = std.json.encode(std.text.from_scalar(c.to_u32()))
+        alphabet.push("$key:$id,")
+        id += 1
+    }
+    alphabet.push("\"ab\":256,\"bc\":257,\"aa\":258,\"Ġa\":259,\"Ã©\":260,\"!!\":261},\"merges\":$merges}}")
+    std.bytes.of_str(alphabet)
+}
+
+priv fn tiny_late() -> Late fails { TokenError } {
+    Late.load(tiny_model("[[\"b\",\"c\"],[\"a\",\"b\"],[\"a\",\"a\"],[\"Ġ\",\"a\"],[\"Ã\",\"©\"],[\"!\",\"!\"]]"))?
+}
+
+test "minimum merge rank wins and equal ranks merge leftmost within one piece" {
+    let late = tiny_late()?
+    let pieces: Vec<str> = ["abc", "aaa", "a", "b", " a", "é"]
+    let result = late.encode_pieces(.Query, pieces)?
+    assert result.ids == [248077,64,257,258,64,64,65,259,260]
+    assert result.positions == [0,1,2,3,4,5,6,7,8]
+    assert !result.truncated
+}
+
+test "roles keep full input ids and mask singleton punctuation only for documents" {
+    let late = tiny_late()?
+    let pieces: Vec<str> = ["a", "!", "0", "!!"]
+    let q = late.encode_pieces(.Query, pieces)?
+    let d = late.encode_pieces(.Document, pieces)?
+    assert q.ids == [248077,64,0,15,261]
+    assert d.ids == [248078,64,0,15,261]
+    assert q.positions == [0,1,2,3,4]
+    assert d.positions == [0,1,3,4]
+    let marks: Vec<str> = ["!"]
+    let empty: Vec<str> = []
+    assert (try late.encode_pieces(.Document, marks)) is .Err(.EmptyInput)
+    assert (try late.encode_pieces(.Query, empty)) is .Err(.EmptyInput)
+}
+
+test "right clipping counts the role token and preserves the last fitting digit" {
+    let late = tiny_late()?
+    for role in [Role.Query, Role.Document] {
+        let limit: u64 = if role is .Query { 1024 } else { 4096 }
+        let pieces: Vec<str> = Vec.filled(limit - 1, "0")
+        pieces[limit - 2] = "1"
+        let exact = late.encode_pieces(role, pieces)?
+        assert !exact.truncated
+        assert exact.ids.len() == limit
+        assert exact.ids[limit - 1] == 16
+        pieces.push("2")
+        let clipped = late.encode_pieces(role, pieces)?
+        assert clipped.truncated
+        assert clipped.ids == exact.ids
+        assert clipped.positions == exact.positions
+    }
+}
+
+test "reject missing alphabet duplicate pairs and missing merge outputs" {
+    let missing = std.bytes.of_str("{\"model\":{\"type\":\"BPE\",\"vocab\":{},\"merges\":[]}}")
+    assert (try Late.load(missing)) is .Err(.InvalidVocabulary)
+    let duplicate = tiny_model("[[\"a\",\"b\"],[\"a\",\"b\"]]")
+    assert (try Late.load(duplicate)) is .Err(.InvalidMerge)
+    assert (try Late.load(tiny_model("[[\"a\",\"c\"]]"))) is .Err(.InvalidMerge)
+}

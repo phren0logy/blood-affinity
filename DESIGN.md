@@ -158,3 +158,32 @@ lists 12 alternating linear/full attention layers with hidden size 1,024.
 Use the explicit layer list when resolving the interval field of 4.
 The repository separates model.safetensors and 1_Dense/model.safetensors.
 Their exact key inventories and stored dtypes still need independent checks.
+
+## Late tokenizer milestone
+
+[Late.load](affinity/late.blood) takes trusted, caller-supplied
+[tokenizer.json](https://huggingface.co/perplexity-ai/pplx-embed-v2-late-0.6b/resolve/7bba8e7cf2075dec747fa8557f41eb90e70361ed/tokenizer.json)
+bytes for the pinned revision. It checks the ByteLevel alphabet and builds
+a ranked pair table. The parser drops the string vocabulary after loading.
+It does not authenticate the asset or interpret arbitrary tokenizer settings.
+The [synthetic caller](affinity/late_tests.blood) and
+[pinned probe](lab/tokenizer_tests.blood) both use encode_pieces. Supply
+one NFC-normalized regex match per piece, preserving spaces. Splitting, NFC
+and recognition of embedded special tokens remain separate open work.
+The scalar merge loop rescans each piece and may take quadratic time.
+Use bounded experimental inputs.
+
+The [role prompts](https://huggingface.co/perplexity-ai/pplx-embed-v2-late-0.6b/blob/7bba8e7cf2075dec747fa8557f41eb90e70361ed/config_sentence_transformers.json)
+are atomic `[Q] ` and `[D] ` tokens with trailing spaces. Their IDs are
+248077 and 248078. The [length settings](https://huggingface.co/perplexity-ai/pplx-embed-v2-late-0.6b/blob/7bba8e7cf2075dec747fa8557f41eb90e70361ed/sentence_bert_config.json)
+give 1024 and 4096 respectively. Keep full IDs separate from retained
+positions so document punctuation still participates in contextualization.
+Pending independent runtime evidence, count and retain the prefix, truncate
+on the right, omit padding, mask only single ASCII punctuation IDs for
+documents and reject a prefix with no remaining content. No automatic EOS.
+
+To replay the optional native probe in a disposable checkout, place only
+the pinned tokenizer JSON at `.affinity-lab/tokenizer.json`, copy
+`lab/tokenizer_tests.blood` into `affinity/` and run
+`blood test -k 'pinned vocabulary' --engine native`. Keep this probe and
+asset out of ordinary verification.

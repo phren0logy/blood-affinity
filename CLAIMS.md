@@ -94,3 +94,20 @@ reordered keys, escaped duplicates, repeated attributes, header limits,
 malformed framing, sizes, gaps, overlaps, shapes, types and missing names.
 The header limit bounds encoded bytes only. No exhaustive parser proof,
 file authenticity, numerical validation or real asset compatibility claimed.
+
+## Observed · Late byte-pair encoding
+
+Blood 0.0.26, [implementation](affinity/late.blood) blob
+`66a0a9412ec34595937653c515df948416d86d0f`,
+[synthetic tests](affinity/late_tests.blood) blob
+`00b58a72537507a67ba77153e63544e6b9dd21e8`.
+Four invented tests check rank and leftmost ties, boundaries between pieces,
+invalid rules, roles, masks and exact versus one-over lengths for each role.
+
+The [optional native probe](lab/tokenizer_tests.blood) blob
+`27053aba86d05d0aabd1221df70ef1f191e27ca0` passed on Linux x86-64 using
+the [pinned asset and assumptions](DESIGN.md#late-tokenizer-milestone).
+The hand-derived vocabulary IDs for separate pieces `a`, `!`, ` a`,
+`!!`, ` !` and composed `é` were 64, 0, 264, 2834, 729 and 933 after
+each role prefix. No reference runtime or model ran. Raw-text equivalence,
+decomposed Unicode, truncation direction and reference mask parity remain open.

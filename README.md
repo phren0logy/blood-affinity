@@ -7,8 +7,9 @@ on CPU. [Avidity](https://github.com/phren0logy/blood-avidity) will use
 the vectors to rank passages.
 
 **Current scope** · Affinity validates finite row-major matrices and
-[role-specific token embeddings](DESIGN.md#embedding-contract-v1). It also checks supplied [SafeTensors bytes](affinity/tensors.blood). Model
-loading, tokenization and inference are future work.
+[role-specific token embeddings](DESIGN.md#embedding-contract-v1). It checks supplied
+[SafeTensors bytes](affinity/tensors.blood) and applies [Late byte-pair rules](affinity/late.blood)
+to normalized, pre-split text. Raw text processing and inference remain open.
 
 See [How the phren0logy Blood projects fit together](docs/blood-ecosystem.md)
 for independent uses and planned integrations.

@@ -1,0 +1,15 @@
+namespace affinity
+
+test "pinned vocabulary smoke" {
+    provide { std.sys.Host } {
+        let data = std.sys.Fs.read(".affinity-lab/tokenizer.json")?
+        let late = Late.load(data)?
+        let pieces: Vec<str> = ["a", "!", " a", "!!", " !", "é"]
+        let query = late.encode_pieces(.Query, pieces)?
+        assert query.ids == [248077,64,0,264,2834,729,933]
+        assert query.positions == [0,1,2,3,4,5,6]
+        let result = late.encode_pieces(.Document, pieces)?
+        assert result.ids == [248078,64,0,264,2834,729,933]
+        assert result.positions == [0,1,3,4,5,6]
+    }
+}
