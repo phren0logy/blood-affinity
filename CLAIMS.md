@@ -227,3 +227,29 @@ f32 rounding. Check direct gain with SiLU(z) − SiLU(−z) = z within 1e−6,
 malformed bias, gain and convolution shapes, and 47 versus 48 bytes per
 operation. These synthetic checks do not bound accumulation over a full
 sequence or validate trained parameters.
+
+## Observed · CPU mutation replay
+
+Blood 0.0.26 VM, source revision `99091a6`, [regressions](affinity/numerical_tests.blood)
+blob `771a8718cf20e4931bbe9d048ed6db0e5ff945ef`. Use a disposable clone.
+Copy [the mutation driver](lab/mutations.blood) over workflow/main.blood
+and grant .Fs to the disposable workflow package. Run
+`BLOOD_NO_VERDICT_CACHE=1 blood run workflow.main` before and after adding
+the regression file. The driver edits one source at a time and prints test
+verdicts. Inspect each named failure for assertion_failed. Driver exit
+alone gives no verdict. Compilation errors, traps and timeouts do not count.
+
+| Mutation | Baseline | Assertion after additions |
+| --- | --- | --- |
+| Clamp positions to one or square them | Survived both | All rotary pairs |
+| Replace frequency indices with 0 or 16 | Survived | All rotary pairs |
+| Rotate query before gain or substitute key gain | Survived both | Query gain before rotation |
+| Restrict attention to distance one | Survived | Distant retained row |
+| Substitute up weights for SwiGLU gate | Caught | Delta output signed SiLU |
+| Transpose square output projection | Survived | Asymmetric output |
+| Route only keys by head modulo group count | Caught | Four queries and identical value heads |
+
+The rotary test uses five square roots to derive the frequency ratio and
+complex multiplication through position three, with absolute f32 tolerance
+1e−7. The other small analytical checks use 1e−6 or exact saturated values.
+These mutation results concern the listed examples only.
