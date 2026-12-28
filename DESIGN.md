@@ -230,3 +230,17 @@ the [UAX 15](https://www.unicode.org/reports/tr15/) corpus with Blood in
 an opt-in workflow. Keep small regressions for acute accents, Angstrom,
 Hangul, reordered marks and a ligature that must stay distinct from fi.
 No Unicode dataset adopted.
+
+## Attention review
+
+The [Qwen3.5 implementation in Transformers 5.4.0](https://github.com/huggingface/transformers/blob/v5.4.0/src/transformers/models/qwen3_5/modeling_qwen3_5.py)
+provides comparison equations for scaled attention and recurrent gated delta
+updates. The [scalar kernels](affinity/attention.blood) stay private until a
+model caller defines the layer boundary. They share widened dot products
+and logical payload checks with projection. One head takes unpadded rows.
+Full attention includes every key and reuses one max-shifted softmax row.
+The causal kernel starts at zero, decays state, predicts the current value,
+writes a gated residual along the key and reads with the scaled query.
+It takes prepared queries, keys and post-activation gate fractions.
+This isolates the recurrence from convolution, rotary encoding, head
+grouping, normalization and learned projections. No layer stack runs yet.

@@ -1,0 +1,88 @@
+namespace affinity
+
+priv fn check_head(q: Matrix, k: Matrix, v: Matrix) fails { MatrixError } {
+    if q.width() != k.width() || q.rows() != k.rows() || q.rows() != v.rows() {
+        fail .InvalidShape
+    }
+}
+
+priv fn dot_product(a: [f32], b: [f32]) -> f64 {
+    let total: f64 = 0.0
+    for i in 0..a.len() { total += a[i].to_f64() * b[i].to_f64() }
+    total
+}
+
+priv fn check_buffers(count: u64, temporary: u64, limit: u64) fails { MatrixError } {
+    let output = count.checked_mul(4) ?? { fail .ByteOverflow }
+    let scratch = temporary.checked_mul(8) ?? { fail .ByteOverflow }
+    let required = output.checked_add(scratch) ?? { fail .ByteOverflow }
+    if required > limit { fail .OverBudget }
+}
+
+/// One unpadded, bidirectional head after rotary encoding. Reuse one score row.
+priv fn full_attention(q: Matrix, k: Matrix, v: Matrix, limit: u64) -> Matrix fails { MatrixError } {
+    check_head(q, k, v)?
+    check_buffers(v.values().len(), q.rows(), limit)?
+    let scores: Vec<f64> = Vec.filled(q.rows(), 0.0)
+    let output: Vec<f32> = Vec.with_capacity(v.values().len())
+    let scale = 1.0 / q.width().to_f64().sqrt()
+    for i in 0..q.rows() {
+        let query = q.row(i)?
+        let peak = std.f64.NEG_INFINITY
+        for j in 0..k.rows() {
+            let score = dot_product(query, k.row(j)?) * scale
+            peak = peak.max(score)
+            scores[j] = score
+        }
+        let sum: f64 = 0.0
+        for j in 0..scores.len() {
+            let weight = (scores[j] - peak).exp()
+            scores[j] = weight
+            sum += weight
+        }
+        for c in 0..v.width() {
+            let value: f64 = 0.0
+            for j in 0..v.rows() { value += scores[j] * v.row(j)?[c].to_f64() }
+            output.push((value / sum).to_f32())
+        }
+    }
+    Matrix.from_vec(v.rows(), v.width(), move output, limit)?
+}
+
+@derive(Copy)
+priv enum GateError { InvalidGate }
+
+/// One causal head. Gates hold post-activation decay and update fractions.
+/// Query and key preprocessing belongs to the caller. State starts at zero.
+priv fn delta_attention(q: Matrix, k: Matrix, v: Matrix, gates: Matrix, limit: u64) -> Matrix fails { MatrixError, GateError } {
+    check_head(q, k, v)?
+    if gates.width() != 2 || gates.rows() != q.rows() { fail .InvalidShape }
+    let size = element_count(k.width(), v.width()) ?? { fail .ByteOverflow }
+    check_buffers(v.values().len(), size, limit)?
+    let state: Vec<f64> = Vec.filled(size, 0.0)
+    let output: Vec<f32> = Vec.with_capacity(v.values().len())
+    let scale = 1.0 / q.width().to_f64().sqrt()
+    for i in 0..q.rows() {
+        let key = k.row(i)?
+        let query = q.row(i)?
+        let decay = gates.row(i)?[0].to_f64()
+        let beta = gates.row(i)?[1].to_f64()
+        if decay < 0.0 || decay > 1.0 || beta < 0.0 || beta > 1.0 { fail .InvalidGate }
+        for c in 0..v.width() {
+            let base = c * k.width()
+            let prediction: f64 = 0.0
+            for j in 0..k.width() {
+                state[base + j] *= decay
+                prediction += state[base + j] * key[j].to_f64()
+            }
+            let delta = (v.row(i)?[c].to_f64() - prediction) * beta
+            let read: f64 = 0.0
+            for j in 0..k.width() {
+                state[base + j] += key[j].to_f64() * delta
+                read += state[base + j] * query[j].to_f64()
+            }
+            output.push((read * scale).to_f32())
+        }
+    }
+    Matrix.from_vec(v.rows(), v.width(), move output, limit)?
+}

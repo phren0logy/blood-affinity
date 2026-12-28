@@ -115,7 +115,7 @@ decomposed Unicode, truncation direction and reference mask parity remain open.
 ## Observed · Scalar projection
 
 Blood 0.0.26, [projection](affinity/projection.blood) blob
-`3194ad9393efdc750491e5ba74d74255b10465a5`,
+`f34063d26ad468c6652971f851753e153b829236`,
 [tests](affinity/projection_tests.blood) blob
 `d9c33393908b466f7fe5d0b6a9f26ca73c872e56`.
 For finite matrices and valid retained positions, compute each weight-row
@@ -135,3 +135,20 @@ beyond the clipping boundary. The pinned native probe also matched the
 hand-derived IDs for raw ASCII examples and rejected an embedded think tag.
 The regex dependency is pinned at Blood commit
 `5e39bf1df33b6f948a10ad29dc8060682bf0233d`. No NFC or tokenizer parity claim.
+
+## Observed · Single-head arithmetic
+
+Blood 0.0.26, [kernels](affinity/attention.blood) blob
+`f126ba659cc48d6075a2ea985c4ae2bf6c2442e4`,
+[tests](affinity/attention_tests.blood) blob
+`5a91553928c68bc0ca61581060108caa5fd18f0b`.
+Assume finite unpadded rows, prepared queries and keys, zero initial
+state and decay and update gates in [0,1]. Full attention includes later
+rows. For logits (0,1), require absolute error below 1e−7 against the
+hand-derived weighted sum, allowing final f32 rounding at unit scale.
+Equal scores and separated logits of magnitude 1000 and 2000 give exact
+fixture outputs. The recurrence checks exact dyadic values, a changed
+suffix, independent key directions, query scaling and invalid gates.
+Logical payload thresholds are 32 and 40 bytes for selected examples.
+No exhaustive causality proof, long-sequence error bound, model parity
+or end-to-end inference claim.
