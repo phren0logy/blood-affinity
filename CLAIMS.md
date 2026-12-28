@@ -98,9 +98,9 @@ file authenticity, numerical validation or real asset compatibility claimed.
 ## Observed · Late byte-pair encoding
 
 Blood 0.0.26, [implementation](affinity/late.blood) blob
-`a99d8d54be961881ee25efc8ad7f56c8a379471d`,
+`674907f5519c9d179f99ac2b645c3572abc2e12e`,
 [synthetic tests](affinity/late_tests.blood) blob
-`4f37b1d1278b5cc50e5b8f65eaf0965c496609aa`.
+`4a262c1da4fba4b1dcbb6a3cb8955be8cac0f215`.
 Four invented tests check rank and leftmost ties, boundaries between pieces,
 invalid rules, roles, masks and exact versus one-over lengths for each role.
 
@@ -110,7 +110,7 @@ the [pinned asset and assumptions](DESIGN.md#late-tokenizer-milestone).
 The hand-derived vocabulary IDs for separate pieces `a`, `!`, ` a`,
 `!!`, ` !` and composed `é` were 64, 0, 264, 2834, 729 and 933 after
 each role prefix. No reference runtime or model ran. Raw-text equivalence,
-decomposed Unicode, truncation direction and reference mask parity remain open.
+truncation direction and reference mask parity remain open.
 
 ## Observed · Scalar projection
 
@@ -137,6 +137,20 @@ The regex dependency is pinned at Blood commit
 `5e39bf1df33b6f948a10ad29dc8060682bf0233d`. A separate scanner test checks
 byte boundaries for composed and decomposed accents, Hangul, Arabic-Indic
 and fullwidth digits, CRLF and a Han character. No NFC or tokenizer parity claim.
+
+## Observed · Unicode 16 NFC experiment
+
+On Linux x86-64, Blood 0.0.26 native development ran the [opt-in test](lab/nfc_tests.blood)
+blob `0a6ac872c8c9c7c6cc0596280ee2cff112d2a97a` against the
+[pinned Unicode inputs](DESIGN.md#unicode-16-nfc-experiment). All 19,965
+rows normalized columns 1–3 to column 2 and columns 4–5 to column 4.
+Every Unicode scalar omitted from Part 1 normalized to itself. Allowing
+composition across an equal combining class failed the column assertion.
+Composed and decomposed é followed by !1 produced IDs 933, 0, 16 after
+each role prefix. Only the document omitted position 2. The ordinary
+synthetic test also rejects an embedded role token after multibyte text.
+This covers the published corpus and individual scalars. Arbitrary strings,
+the reference tokenizer's Unicode version and model parity remain open.
 
 ## Observed · Single-head arithmetic
 

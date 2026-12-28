@@ -228,17 +228,27 @@ has no public general NFC operation. Domain-specific IDNA mappings would
 alter ordinary text. Prefer an upstream NFC primitive matching the reference
 Unicode version. That version remains unconfirmed.
 
-Before adding a dataset, confirm the reference version. For scale, the
-[Unicode 16.0 directory](https://www.unicode.org/Public/16.0.0/ucd/) lists
-UnicodeData.txt at 2.1M, DerivedNormalizationProps.txt at 1.3M and
-NormalizationTest.txt at 2.7M. Preserve the [Unicode License v3 notice](https://www.unicode.org/license.txt)
-with distributed data. A fallback Blood generator would pin input digests,
-derive canonical decompositions, combining classes and full composition
-exclusions, and handle Hangul algorithmically. Test all five columns of
-the [UAX 15](https://www.unicode.org/reports/tr15/) corpus with Blood in
-an opt-in workflow. Keep small regressions for acute accents, Angstrom,
-Hangul, reordered marks and a ligature that must stay distinct from fi.
-No Unicode dataset adopted.
+### Unicode 16 NFC experiment
+
+The pinned package catalog and a search for maintained Blood packages
+turned up no general NFC implementation. Blood has no central registry.
+The [opt-in Blood experiment](lab/nfc_tests.blood) uses Unicode 16.0
+to match the regex tables. It recursively decomposes canonical mappings,
+stably orders combining marks and recomposes unblocked pairs with full
+composition exclusions. Hangul uses [UAX 15](https://www.unicode.org/reports/tr15/)
+arithmetic. Insertion ordering can take quadratic time for long combining
+runs. Keep this implementation confined to short lab inputs. Both paths
+share the private scanner, special-token checks, merges and masks.
+
+In a disposable checkout place UnicodeData.txt, DerivedNormalizationProps.txt
+and NormalizationTest.txt from the [Unicode 16.0 directory](https://www.unicode.org/Public/16.0.0/ucd/)
+under `.affinity-lab/ucd16/` and the pinned tokenizer at
+`.affinity-lab/tokenizer.json`. Copy `lab/nfc_tests.blood` into `affinity/`
+and run `BLOOD_NO_VERDICT_CACHE=1 blood test -k 'Unicode 16 NFC' --dev --engine native --timeout 120`.
+Blood checks all four SHA-256 digests before parsing their respective files.
+No Unicode data ships here. Preserve the [Unicode License v3 notice](https://www.unicode.org/license.txt)
+if distributing data later. Confirm the reference runtime's Unicode version
+and compare its token IDs before adopting tables in the library.
 
 ## Attention review
 

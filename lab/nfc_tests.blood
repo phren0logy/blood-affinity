@@ -1,0 +1,159 @@
+namespace affinity
+
+// Opt-in experiment. Only parse the exact UCD files checked below.
+priv struct Nfc {
+    priv classes: Map<u64,u64>
+    priv mappings: Map<u64,Vec<u64>>
+    priv pairs: Map<u64,u64>
+}
+
+priv fn ucd_file(name: str, digest: str) -> str needs { std.sys.Fs, std.r#test.Asserts } fails { std.sys.IoError, std.Malformed } {
+    let bytes = std.sys.Fs.read(".affinity-lab/ucd16/$name")?
+    assert std.text.to_hex(std.crypto.sha256(bytes).to_vec()) == digest
+    std.text.from_utf8(bytes)?
+}
+
+priv fn code_point(s: str) -> u64 {
+    let n: u64 = 0
+    for c in std.text.chars(s) {
+        let v = c.to_u64()
+        n = n * 16 + (if v <= 57 { v - 48 } else { v - 55 })
+    }
+    n
+}
+
+priv fn composition_key(a: u64, b: u64) -> u64 { a * 0x110000 + b }
+
+priv fn tables() -> Nfc needs { std.sys.Fs, std.r#test.Asserts } fails { std.sys.IoError, std.Malformed, std.Overflow } {
+    let props = ucd_file("DerivedNormalizationProps.txt","4d4c03892dea9146d674b686e495df2d55a28d071ac474041d73518f887abddc")?
+    let excluded: Set<u64> = Set.new()
+    for line in std.text.lines(props) {
+        let fields = std.text.split(std.text.split(line,"#")[0],";")
+        if fields.len() < 2 || std.text.trim(fields[1]) != "Full_Composition_Exclusion" { continue }
+        let ends = std.text.split(std.text.trim(fields[0]),"..")
+        for cp in code_point(ends[0])..(code_point(ends[ends.len()-1])+1) { let _ = excluded.insert(cp) }
+    }
+    let data = ucd_file("UnicodeData.txt","ff58e5823bd095166564a006e47d111130813dcf8bf234ef79fa51a870edb48f")?
+    let t = Nfc { classes: Map.new(), mappings: Map.new(), pairs: Map.new() }
+    for line in std.text.lines(data) {
+        if line.is_empty() { continue }
+        let f = std.text.split(line,";")
+        let cp = code_point(f[0])
+        if f[3] != "0" { t.classes.insert(cp,std.text.parse_u64(f[3])?) }
+        if f[5].is_empty() || f[5].starts_with("<") { continue }
+        let parts: Vec<u64> = []
+        for p in std.text.split(f[5]," ") { parts.push(code_point(p)) }
+        if parts.len() == 2 && !excluded.contains(cp) {
+            t.pairs.insert(composition_key(parts[0],parts[1]),cp)
+        }
+        t.mappings.insert(cp,move parts)
+    }
+    move t
+}
+
+priv fn decompose(t: Nfc, cp: u64, mut out: Vec<u64>) {
+    // UAX #15 Hangul arithmetic, 21 vowels and 28 trailing choices per initial.
+    if cp >= 0xAC00 && cp < 0xD7A4 {
+        let index = cp - 0xAC00
+        out.push(0x1100 + index / 588)
+        out.push(0x1161 + index % 588 / 28)
+        if index % 28 != 0 { out.push(0x11A7 + index % 28) }
+    } else if t.mappings.lookup(cp) is .Some(parts) {
+        for p in parts { decompose(t,p,mut out) }
+    } else {
+        // Stable insertion within a combining run. Intended for short lab inputs.
+        let rank = t.classes.lookup(cp) ?? 0
+        let i = out.len()
+        out.push(cp)
+        while rank != 0 && i > 0 && (t.classes.lookup(out[i-1]) ?? 0) > rank {
+            out.swap(i-1,i)
+            i -= 1
+        }
+    }
+}
+
+priv fn compose(t: Nfc, a: u64, b: u64) -> Option<u64> {
+    if a >= 0x1100 && a < 0x1113 && b >= 0x1161 && b < 0x1176 {
+        return .Some(0xAC00 + (a - 0x1100) * 588 + (b - 0x1161) * 28)
+    }
+    if a >= 0xAC00 && a < 0xD7A4 && (a - 0xAC00) % 28 == 0 && b > 0x11A7 && b < 0x11C3 {
+        return .Some(a + (b - 0x11A7))
+    }
+    t.pairs.lookup(composition_key(a,b))
+}
+
+priv fn nfc(t: Nfc, text: str) -> str {
+    let expanded: Vec<u64> = []
+    for c in std.text.chars(text) { decompose(t,c.to_u64(),mut expanded) }
+    let out: Vec<u64> = []
+    let starter: u64 = 0
+    let last: u64 = 0
+    for cp in expanded {
+        let rank = t.classes.lookup(cp) ?? 0
+        if !out.is_empty() && (last == 0 || last < rank) {
+            if compose(t,out[starter],cp) is .Some(joined) {
+                out[starter] = joined
+                continue
+            }
+        }
+        if rank == 0 { starter = out.len() }
+        out.push(cp)
+        last = rank
+    }
+    let result = ""
+    for cp in out { std.text.push_scalar(mut result,cp.to_u32()) }
+    move result
+}
+
+priv fn column(field: str) -> str {
+    let s = ""
+    for part in std.text.split(field," ") { std.text.push_scalar(mut s,code_point(part).to_u32()) }
+    move s
+}
+
+test "Unicode 16 NFC conformance" {
+    provide { std.sys.Host } {
+        let t = tables()?
+        let corpus = ucd_file("NormalizationTest.txt","d811971453e7075e1ad56fb1b301eece5aa80757b81f6156e74a1bfb3ae5ceb1")?
+        let rows: u64 = 0
+        let part_one = false
+        let listed: Set<u64> = Set.new()
+        for line in std.text.lines(corpus) {
+            if line.starts_with("@") {
+                part_one = line.starts_with("@Part1 ")
+                continue
+            }
+            if line.is_empty() || line.starts_with("#") { continue }
+            let f = std.text.split(line,";")
+            if part_one { assert listed.insert(code_point(f[0])) }
+            let canonical = column(f[1])
+            let compatible = column(f[3])
+            for i in 0..5 {
+                let expected = if i < 3 { canonical } else { compatible }
+                assert nfc(t,column(f[i])) == expected
+            }
+            rows += 1
+        }
+        assert rows == 19965
+        assert !listed.is_empty()
+        // Part 1 omits singletons that normalize to themselves.
+        for cp in 0..0x110000 {
+            if (cp >= 0xD800 && cp <= 0xDFFF) || listed.contains(cp) { continue }
+            let s = std.text.from_scalar(cp.to_u32())
+            assert nfc(t,s) == s
+        }
+        assert nfc(t,"é Å 각 ﬁ") == "é Å 각 ﬁ"
+        let asset = std.sys.Fs.read(".affinity-lab/tokenizer.json")?
+        assert std.text.to_hex(std.crypto.sha256(asset).to_vec()) == "a171436d73b1d30b9ba99ff6b7f15efcf45cf428b6ff908842286a8057030b1c"
+        let late = Late.load(asset)?
+        for input in ["é!1","é!1"] {
+            let normalized = nfc(t,input)
+            let query = encode_normalized(late,.Query,normalized)?
+            assert query.ids == [248077,933,0,16]
+            assert query.positions == [0,1,2,3]
+            let doc = encode_normalized(late,.Document,normalized)?
+            assert doc.ids == [248078,933,0,16]
+            assert doc.positions == [0,1,3]
+        }
+    }
+}

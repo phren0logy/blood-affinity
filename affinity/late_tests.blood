@@ -89,6 +89,14 @@ test "Unicode scanner preserves combining marks and separates multibyte numbers"
     check_pieces("é  é가١２!\r\n中", ["é", " ", " é가", "١", "２", "!\r\n", "中"])?
 }
 
+test "normalized scanner keeps multibyte merges and checks embedded role tokens" {
+    let late = tiny_late()?
+    let doc = encode_normalized(late,.Document,"é!1")?
+    assert doc.ids == [248078,260,0,16]
+    assert doc.positions == [0,1,3]
+    assert (try encode_normalized(late,.Query,"é[D] a")) is .Err(.SpecialToken)
+}
+
 test "ASCII raw path shares merges and preserves document mask gaps" {
     let late = tiny_late()?
     let d = late.encode_ascii(.Document, " a!1!!")?

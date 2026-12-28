@@ -121,6 +121,10 @@ priv fn split_scanner() -> regex.Scanner fails { TokenError } {
 /// Only ASCII is accepted. Embedded added tokens are never ordinary pieces.
 pub fn Late.encode_ascii(late: Late, role: Role, text: str) -> TokenSequence fails { TokenError } {
     if !std.text.is_ascii(text) { fail .NonAscii }
+    encode_normalized(late, role, text)?
+}
+
+priv fn encode_normalized(late: Late, role: Role, text: str) -> TokenSequence fails { TokenError } {
     for token in late.special {
         if text.contains(token) { fail .SpecialToken }
     }

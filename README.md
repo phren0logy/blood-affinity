@@ -13,7 +13,8 @@ to ASCII or caller-normalized, pre-split text. A [scalar kernel](affinity/projec
 projects and normalizes supplied hidden states. The private [CPU stack](affinity/stack.blood)
 runs two- and twelve-layer synthetic fixtures. An [opt-in CPU test](lab/model_tests.blood)
 also ran the pinned weights on two invented ASCII inputs. Independent model
-parity and raw Unicode normalization remain open.
+parity remains open. [Unicode normalization](DESIGN.md#unicode-16-nfc-experiment)
+is confined to an opt-in experiment.
 
 See [How the phren0logy Blood projects fit together](docs/blood-ecosystem.md)
 for independent uses and planned integrations.
