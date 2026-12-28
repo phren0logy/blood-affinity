@@ -187,3 +187,17 @@ the pinned tokenizer JSON at `.affinity-lab/tokenizer.json`, copy
 `lab/tokenizer_tests.blood` into `affinity/` and run
 `blood test -k 'pinned vocabulary' --engine native`. Keep this probe and
 asset out of ordinary verification.
+
+## Scalar projection review
+
+[project](affinity/projection.blood) borrows checked hidden states and
+bias-free weights in output-by-input order. The caller transfers the retained
+positions directly from tokenization into Metadata. A row-local projection
+can skip masked positions after contextualization because one output row
+never depends on another. The [joint fixture](affinity/projection_tests.blood)
+exercises this boundary. Reuse the embedding metadata checks before indexing
+and the public Embedding constructor at output. Keep one f64 scratch row
+and move the f32 result into Matrix. The budget covers these two payloads,
+excluding input storage, metadata, spare capacity and allocator overhead.
+This is a scalar reference for supplied matrices. It assumes no weight
+encoding and performs no model loading.

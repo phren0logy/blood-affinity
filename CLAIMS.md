@@ -6,7 +6,7 @@ Blood 0.0.26 (#9278c48e), no package dependencies. Replay with
 | File | Blob |
 | --- | --- |
 | [Matrix](affinity/lib.blood) | `6c7d4487ce913b994bb8d6133f0b13bb61577408` |
-| [Embedding](affinity/embedding.blood) | `cec888eb53f478b220bb9bcd8cc1a0fb7ce530e7` |
+| [Embedding](affinity/embedding.blood) | `33c0f4b9e0e585f80482c687123d00a7bd1dc873` |
 | [Matrix tests](affinity/lib_tests.blood) | `3f3009a4c23b43b4848003ecf40f0b38b577555c` |
 | [Embedding tests](affinity/embedding_tests.blood) | `b0f2516234f9fe4c94b2a59e7c948e0eb7b420e7` |
 
@@ -78,7 +78,7 @@ spare capacity, allocator overhead and process memory. No speedup measured.
 
 ## Open work
 
-No exhaustive proof or joint package run. Model loading, tokenization, CPU
+No exhaustive proof. Avidity reported a joint consumer run against Affinity `434e31a`. Model loading, tokenization, CPU
 numerical parity, retrieval quality and GPU performance remain unverified.
 The synthetic examples provide no evidence of real-model accuracy.
 
@@ -111,3 +111,17 @@ The hand-derived vocabulary IDs for separate pieces `a`, `!`, ` a`,
 `!!`, ` !` and composed `é` were 64, 0, 264, 2834, 729 and 933 after
 each role prefix. No reference runtime or model ran. Raw-text equivalence,
 decomposed Unicode, truncation direction and reference mask parity remain open.
+
+## Observed · Scalar projection
+
+Blood 0.0.26, [projection](affinity/projection.blood) blob
+`3194ad9393efdc750491e5ba74d74255b10465a5`,
+[tests](affinity/projection_tests.blood) blob
+`d9c33393908b466f7fe5d0b6a9f26ca73c872e56`.
+For finite matrices and valid retained positions, compute each weight-row
+dot product in f64 and divide by the row L2 norm before converting to f32.
+Reject zero norms. The synthetic map (a,b,c) → (a+c,b−c) yields (3,4)
+and (−4,3), checked exactly after rounding the normalized components to f32.
+Tests also cover MAX and MIN_POSITIVE products, skipped masked rows, a zero
+after a valid row, invalid selections, width mismatch and a 16-byte logical
+budget versus 15. These observations cover a scalar kernel only.

@@ -26,13 +26,17 @@ pub struct Embedding {
     priv metadata: Metadata
 }
 
-pub fn Embedding.new(move matrix: Matrix, move metadata: Metadata) -> Embedding fails { EmbeddingError } {
+priv fn validate_metadata(metadata: Metadata, rows: u64) fails { EmbeddingError } {
     if metadata.model_revision.is_empty() { fail .EmptyRevision }
     if metadata.space_id.is_empty() { fail .EmptySpace }
-    if metadata.positions.len() != matrix.rows() { fail .PositionCount }
+    if metadata.positions.len() != rows { fail .PositionCount }
     for i in 1..metadata.positions.len() {
         if metadata.positions[i] <= metadata.positions[i - 1] { fail .PositionOrder }
     }
+}
+
+pub fn Embedding.new(move matrix: Matrix, move metadata: Metadata) -> Embedding fails { EmbeddingError } {
+    validate_metadata(metadata, matrix.rows())?
     let values = matrix.values()
     for i in 0..matrix.rows() {
         let start = i * matrix.width()

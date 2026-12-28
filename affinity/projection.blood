@@ -1,0 +1,43 @@
+namespace affinity
+
+@derive(Copy)
+pub enum ProjectionError { WidthMismatch, ZeroProjection }
+
+/// Scalar bias-free projection and L2 normalization. Weights are [out, in].
+/// Budget covers the output payload and one reusable f64 scratch row.
+pub fn project(hidden: Matrix, weights: Matrix, move metadata: Metadata, max_bytes: u64) -> Embedding fails { MatrixError, EmbeddingError, ProjectionError } {
+    if hidden.width() != weights.width() { fail .WidthMismatch }
+    let rows = metadata.positions.len()
+    let width = weights.rows()
+    let count = element_count(rows, width) ?? { fail .InvalidShape }
+    validate_metadata(metadata, rows)?
+    if metadata.positions[rows - 1] >= hidden.rows() { fail .RowOutOfBounds }
+
+    let output = count.checked_mul(4) ?? { fail .ByteOverflow }
+    let scratch = width.checked_mul(8) ?? { fail .ByteOverflow }
+    let required = output.checked_add(scratch) ?? { fail .ByteOverflow }
+    if required > max_bytes { fail .OverBudget }
+
+    let projected: Vec<f64> = Vec.filled(width, 0.0)
+    let values: Vec<f32> = Vec.with_capacity(count)
+    for position in metadata.positions {
+        let input = hidden.row(position)?
+        let squared: f64 = 0.0
+        for j in 0..width {
+            let weight = weights.row(j)?
+            let dot: f64 = 0.0
+            for k in 0..input.len() {
+                dot += input[k].to_f64() * weight[k].to_f64()
+            }
+            projected[j] = dot
+            squared += dot * dot
+        }
+        if squared == 0.0 { fail .ZeroProjection }
+        let norm = squared.sqrt()
+        for x in projected {
+            values.push((x / norm).to_f32())
+        }
+    }
+    let matrix = Matrix.from_vec(rows, width, move values, output)?
+    Embedding.new(move matrix, move metadata)?
+}
