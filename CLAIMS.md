@@ -253,3 +253,13 @@ The rotary test uses five square roots to derive the frequency ratio and
 complex multiplication through position three, with absolute f32 tolerance
 1e−7. The other small analytical checks use 1e−6 or exact saturated values.
 These mutation results concern the listed examples only.
+
+## Observed · Reranking producer fixture
+
+Blood 0.0.26, [producer test](affinity/rerank_tests.blood) blob
+`3996c95c58e9f34ceb18bf8b31bf4a0acb5791fc`. In rerank-toy-v1,
+query x (q-1) and documents x!y, xy and x (d-1) use synthetic hidden
+states and identity projection. Masking removes the only positive x row
+in x!y, retaining positions [0,1,3]. An otherwise identical x document
+in rerank-toy-v2 keeps a distinct space. Avidity owns compatibility
+rejection, borrowing and ranking. No learned semantic result is implied.
