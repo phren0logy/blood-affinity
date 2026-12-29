@@ -1352,3 +1352,88 @@ The original 0.6B upstream replay passed again with the shared code.
 The [replay instructions](DESIGN.md#replaying-the-9b-loader-probe)
 assume stable local files. This test checks the inventory and execution
 paths with synthetic payloads. It cannot validate learned 9B outputs.
+
+## Sampled · Unicode content IDs
+
+The [vocabulary probe](lab/tokenizer_tests.blood) over bac83ad passed both
+roles with Blood 0.0.26 native. An isolated tokenizers 0.23.3 runtime read
+the pinned tokenizer.json and encoded each string without added tokens.
+The twelve content ID sequences include canonical equivalents, two
+version-sensitive normalization cases, separators, newer code points and
+a joined emoji. Matching IDs do not establish identical regex segmentation
+or general Unicode equivalence. The role marker and retained punctuation
+checks are separate.
+
+## Sampled · 9B document replay
+
+The [optional probe](lab/nine_main.blood) over bac83ad used Blood 0.0.26
+native O1, four threads and a 600 s external deadline. It read the pinned
+33,570,869,768-byte base and 2,097,240-byte projection one layer at a time
+after checking both digests. On beefmarchy the isolated MultiVectorEncoder
+6.3.0 reference used Transformers 5.27.1, torch 2.10.0+cpu, SDPA and the
+PyTorch recurrent fallback. It encoded the invented document `a!1` offline
+at revision `e6f9fd05b69356dec68b9b15443d3e963f3d2c09`. The four input
+IDs were 248078, 64, 0 and 16, all attended. Positions 0, 1 and 3 survived.
+Blood starts from those fixed IDs. It does not tokenize text in this trial.
+
+Before comparison we froze the private manifest at SHA-256
+`d974810ac22114ed4c76e5e5b8a03f9852a97b710765a1177d8086d1d74ebe75`.
+It binds the inputs and five little-endian row-major F32 tensors.
+Every coordinate must be finite with absolute error at most
+`1e-5 + 1e-4 * abs(reference)`. All 65,920 coordinates passed.
+
+| Output | Shape | Peak absolute CPU error against upstream |
+| --- | --- | ---: |
+| Layer 1 | 4 × 4096 | 4.769e-6 |
+| Layer 4 | 4 × 4096 | 9.537e-7 |
+| Layer 16 | 4 × 4096 | 9.537e-6 |
+| Layer 32 | 4 × 4096 | 6.104e-5 |
+| Normalized vectors | 3 × 128 | 5.030e-8 |
+
+Peaks are rounded up. The standalone probe rejected the 0.6B manifest
+with exit 4. [MemFs controls](lab/nine_tests.blood) reject altered bytes,
+dimensions, manifest and numerical drift. The standalone and hybrid lab
+CPU paths produced the same final F32 byte digest on beefmarchy,
+`5671d5016e1466849d8236488dc4f07fa377fac6d61048ab4314d651fb6b0f44`.
+
+### Streamed 9B hybrid
+
+A separate disposable Blood lab carried CPU and hybrid states through all
+32 layers. Each feed-forward gate, up and down matrix was split by output
+into two 96 MiB uploads. Only those products ran on GPU. Attention,
+recurrence, activation, residuals, normalization and projection stayed on
+CPU. Each layer reused its weights for a second identical feed-forward
+call, then released them. We checked every layer and final coordinate with
+the same tolerance using Blood CPU as reference.
+
+On RTX 4090, WebGPU over Vulkan passed all 32 repeats, all layer checks and
+all 384 final coordinates. The largest fraction of the allowed error was
+0.559 rounded up. Peak final absolute error was below 1.491e-8. Cumulative
+preparation took 3.688 s and the second feed-forward calls took 0.754 s.
+These intervals omit other required work and may shift deferred uploads
+between stages. This experiment measures a single short document. It
+establishes neither end-to-end acceleration nor resident 9B capacity.
+
+On Strix, the Radeon 8060S WebGPU/Vulkan lab passed all 32 layers and
+repeats with intervening changed rows. It rejected a sign flip and a
+software adapter. The worst layer used about 56% of the tolerance and
+the peak final difference was about 1.49e-8. Both CPU paths matched
+the beefmarchy final digest. Preparation and weight uploads took 8.86 s,
+already longer than the 1.36 s for CPU layers in that run. The standalone
+CPU layers took 3.66 s under variable load. These are single observations.
+The Strix host used a shell wrapper for download and digest staging. Blood
+independently verified the files before inference.
+
+On M2 Max, direct Metal passed all 32 layers, exact repeats and a stale
+input check under a 570 s hybrid deadline. Peak final difference was about
+1.49e-8 and the worst layer used about 56% of the tolerance. Both Mac CPU
+paths matched the beefmarchy digest. Mac and Strix hybrid outputs shared
+SHA-256 `ffa682de9eae763c5102bb1c9e4561592eface3e886a80a5587b8aeb847325ae`.
+The RTX lab logged only the CPU digest. Mac CPU layers took 1.75 s,
+hybrid layers 0.93 s before 3.95 s of GPU preparation. The 40.7 s Mac
+hybrid process also included CPU checks, repeated calls and file work.
+It is not a serving benchmark. No Mac WebGPU run is implied.
+
+Next measure reuse across supplied documents within a fixed memory budget.
+Keep setup, transfer, compute, readback and peak memory separate. Longer
+sequences and independent query outputs still need their own checks.

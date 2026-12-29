@@ -15,7 +15,27 @@ test "pinned vocabulary smoke" {
         }
         assert count == 35
         let late = Late.load(data)?
+        // tokenizers 0.23.3, pinned tokenizer.json, add_special_tokens=false.
+        // Compare content IDs independently of Affinity's role and mask rules.
+        let cases: Vec<(str, Vec<u64>)> = [
+            ("café", [895,56868]),
+            ("cafe\u{301}", [895,56868]),
+            ("\u{11935}\u{11930}", [172,239,97,113,172,239,97,108]),
+            ("q\u{301}\u{8D3}", [80,52033,156,96,241]),
+            ("a\u{200B}b", [64,15231,65]),
+            ("x\u{A0}y", [87,3966,88]),
+            ("漢字!A", [101306,96356,0,32]),
+            ("a\u{1FAE9}b", [64,9008,104,102,65]),
+            ("a\u{11F02}b", [64,172,239,120,224,65]),
+            ("a\u{1C89}b", [64,157,110,231,65]),
+            ("a\u{301}\u{327}b", [1886,136,100,65]),
+            ("👩\u{200D}💻!", [9008,239,102,373,235,88995,119,0])
+        ]
         for role in [Role.Query,Role.Document] {
+            for (input,ids) in cases {
+                let encoded = late.encode(role,input)?
+                assert !encoded.truncated && encoded.ids[1..] == ids
+            }
             // Each spelling is a single regex match. Unicode 9 leaves the
             // pair separate and the marks in input order. Newer NFC would
             // compose the first case and reorder the second.

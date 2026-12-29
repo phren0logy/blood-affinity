@@ -58,11 +58,12 @@ rejects the whole request on clipping. The caller sets the [task budget](CLAIMS.
   configuration files. With pinned weights and invented inputs, [independent
   Blood calculations](CLAIMS.md#observed--independent-passage-vectors)
   agreed on tested passages. [Upstream F32 replay](CLAIMS.md#sampled--upstream-f32-replay)
-  passed two pinned inputs. Broader tokenizer coverage remains open.
+  passed two pinned inputs. [Twelve Unicode examples](lab/tokenizer_tests.blood)
+  also matched upstream content IDs for both roles.
 - Affinity supplies a [synthetic CPU projection](affinity/signed_projection_tests.blood)
   for Perfusion's separate WebGPU experiment. The [9B study](DESIGN.md#bounded-9b-feasibility)
-  estimates memory and tests projection arithmetic. Affinity ships no GPU
-  backend or 9B encoder.
+  includes a [real four-token replay](CLAIMS.md#sampled--9b-document-replay)
+  with streamed layers. The public encoder remains CPU-only and 0.6B.
   The [hybrid layer trial](CLAIMS.md#sampled--hybrid-06b-layer-on-rtx-4090)
   kept attention on CPU and ran seven dense operations on GPU.
   The [persistent worker trial](CLAIMS.md#sampled--persistent-gpu-worker)

@@ -1,5 +1,23 @@
 namespace affinity
 
+test "pinned nine replay rejects drift and untrusted bytes" {
+    provide { std.sys.MemFs, std.sys.Stdio.Null } {
+        let raw: Vec<u8> = [0,0,128,63]
+        let sha = std.text.to_hex(std.crypto.sha256(raw).to_vec())
+        let manifest = "\nd1.bin 1 1 $sha\n"
+        std.sys.Fs.write("./d1.bin",raw)?
+        let one = Matrix.from_vec(1,1,[1.0],4)?
+        let wrong = Matrix.from_vec(1,1,[-1.0],4)?
+        nine_compare(".",manifest,"d1",one)?
+        assert try { let _ = nine_compare(".",manifest,"d1",wrong)?; false } catch { TensorError.Layout => true, _ => ? }
+        assert try { let _ = nine_compare(".","\nd1.bin 2 1 $sha\n","d1",one)?; false } catch { TensorError.Inventory => true, _ => ? }
+        std.sys.Fs.write("./d1.bin",[0,0,128,191])?
+        assert try { let _ = nine_compare(".",manifest,"d1",wrong)?; false } catch { TensorError.Inventory => true, _ => ? }
+        std.sys.Fs.write("./manifest.txt",Vec.filled(1190,0u8))?
+        assert try { let _ = nine_reference(".")?; false } catch { TensorError.Inventory => true, _ => ? }
+    }
+}
+
 test "pinned nine header and sparse ranges" {
     provide { std.sys.Host, std.tasks.PoolTasks } {
         let raw = std.sys.Fs.read("nine.header")?

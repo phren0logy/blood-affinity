@@ -486,8 +486,9 @@ The 4095 digits plus document marker fill the input without clipping.
 
 - **Unicode.** Require the Unicode 9 conformance corpus, version-sensitive
   cases and identical checked rows for both accent spellings. The scanner
-  still uses Blood's Unicode 16 categories. Compare category boundaries
-  with an upstream tokenizer before claiming arbitrary-text equivalence.
+  still uses Blood's Unicode 16 categories. The [pinned vocabulary
+  probe](lab/tokenizer_tests.blood) checks twelve upstream examples.
+  Test more category boundaries before claiming arbitrary-text equivalence.
 - **CPU.** Target warm C inference under 100 ms on the measured desktop
   with the same 15 embedding buffers and frozen numerical checks. The
   caller owns the scheduler. Keep the eight-worker setting in the lab.
@@ -546,6 +547,14 @@ arguments and checks both SHA-256 digests before inference. Exit 2 rejects
 usage, 3 rejects projection bytes and 4 rejects a failed base or encoder
 check. Treat any failure or timeout as inconclusive. This is a four-token
 document probe with fixed IDs, no text API or mixed-model scoring.
+
+For the [independent replay](CLAIMS.md#sampled--9b-document-replay), set
+`AFFINITY_NINE_REFERENCE` to the private directory containing the frozen
+manifest and five F32 tensors. The probe checks the manifest digest before
+reading the base weights, then checks each file's size, shape, digest and
+coordinates. Require exit zero and all five comparison records. Leaving the
+variable unset runs the CPU probe alone. No reference data ships with the
+library. The [refusal test](lab/nine_tests.blood) uses in-memory files.
 
 ### Full-document CPU decision
 
