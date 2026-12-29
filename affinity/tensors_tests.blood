@@ -83,3 +83,18 @@ test "I64 position data requires eight bytes per entry and cannot load as F32" {
     assert (try Tensors.open(fixture(h,15),specs,512)) is .Err(.Layout)
     assert try { let _ = weight(t,"ids",2,16)?; false } catch { TensorError.Dtype => true, _ => ? }
 }
+
+test "matching fixture digest still rejects a duplicate decoded metadata key" {
+    let header = pair("[8,12]").replace("\"format\":\"toy\"", "\"a\":\"1\",\"\\u0061\":\"2\"")
+    let specs = inventory()
+    let bad = fixture(header, 12)
+    assert matches_asset(bad, 171, "01b65e9ddc5eade3b8c0c78bfda64821ff0b10542b22f6711ec31aed24cf9b4e")
+    assert (try Tensors.open(move bad, specs, header.len())) is .Err(.Header)
+
+    // Only the last digit of the escape changes. The second key now decodes to b.
+    let good = fixture(header.replace("\\u0061", "\\u0062"), 12)
+    assert matches_asset(good, 171, "fbcbbcd0cb3fabee127542939770bfcf891f85dc2a051828d985a924c2431470")
+    let t = Tensors.open(move good, specs, header.len())?
+    let y: Vec<u8> = [8,9,10,11]
+    assert t.bytes("y")? == y.view_of()
+}

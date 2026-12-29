@@ -129,15 +129,25 @@ The synthetic examples provide no evidence of real-model accuracy.
 ## Observed · SafeTensors structural checks
 
 Blood 0.0.26, [parser](affinity/tensors.blood) blob
-`beac238bb80417575e895629c5069df0170fcbf7`,
+`72e677f14184957f4c05ed6bfb14aed1fbd55664`,
 [tests](affinity/tensors_tests.blood) blob
-`0884bcf44d7db0a31eeafdee241bc788aa1b1ce4`.
+`3ed5096a2106d29db5bb954eb0ee5a4fa0c07d1c`.
 Given trusted exact specs and a caller-bounded input, only expose complete
-nonoverlapping payloads. Five invented tests exercise a 12-byte payload,
+nonoverlapping payloads. Seven invented tests exercise small payloads,
 reordered keys, escaped duplicates, repeated attributes, header limits,
 malformed framing, sizes, gaps, overlaps, shapes, types and missing names.
 The header limit bounds encoded bytes only. No exhaustive parser proof,
 file authenticity, numerical validation or real asset compatibility claimed.
+
+The [worker refusal](#observed--projection-refusal-in-fibrils-optional-worker)
+stops at the digest check. A separate native and VM test on 2026-12-29
+checked two 171-byte files against their own fixed fixture digests.
+Both matched. `Tensors.open` rejected `a` and `\u0061` as duplicate keys
+inside `__metadata__` with `TensorError.Header`. Changing the last digit
+to `2` gave a distinct key and the next read returned bytes 8 through 11
+for tensor `y`. In a disposable native build, ignoring the key insertion
+result failed the expected header-refusal assertion. This exercises the
+reader directly and leaves all model pins unchanged.
 
 ## Observed · Late byte-pair encoding
 
