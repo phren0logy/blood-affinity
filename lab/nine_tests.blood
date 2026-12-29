@@ -1,5 +1,13 @@
 namespace affinity
 
+test "pinned nine role selects marker and punctuation together" {
+    let q = nine_tokens(.Query)
+    let d = nine_tokens(.Document)
+    assert q.ids == [248077,64,0,16] && q.positions == [0,1,2,3]
+    assert d.ids == [248078,64,0,16] && d.positions == [0,1,3]
+    assert !q.truncated && !d.truncated
+}
+
 test "pinned nine replay rejects drift and untrusted bytes" {
     provide { std.sys.MemFs, std.sys.Stdio.Null } {
         let raw: Vec<u8> = [0,0,128,63]
@@ -14,7 +22,7 @@ test "pinned nine replay rejects drift and untrusted bytes" {
         std.sys.Fs.write("./d1.bin",[0,0,128,191])?
         assert try { let _ = nine_compare(".",manifest,"d1",wrong)?; false } catch { TensorError.Inventory => true, _ => ? }
         std.sys.Fs.write("./manifest.txt",Vec.filled(1190,0u8))?
-        assert try { let _ = nine_reference(".")?; false } catch { TensorError.Inventory => true, _ => ? }
+        assert try { let _ = nine_reference(".",.Document)?; false } catch { TensorError.Inventory => true, _ => ? }
     }
 }
 

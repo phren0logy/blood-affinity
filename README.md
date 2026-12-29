@@ -62,8 +62,9 @@ rejects the whole request on clipping. The caller sets the [task budget](CLAIMS.
   also matched upstream content IDs for both roles.
 - Affinity supplies a [synthetic CPU projection](affinity/signed_projection_tests.blood)
   for Perfusion's separate WebGPU experiment. The [9B study](DESIGN.md#bounded-9b-feasibility)
-  includes a [real four-token replay](CLAIMS.md#sampled--9b-document-replay)
-  with streamed layers. The public encoder remains CPU-only and 0.6B.
+  includes [document](CLAIMS.md#sampled--9b-document-replay) and
+  [query](CLAIMS.md#sampled--9b-query-replay) replays with streamed layers.
+  The public encoder remains CPU-only and 0.6B.
   The [hybrid layer trial](CLAIMS.md#sampled--hybrid-06b-layer-on-rtx-4090)
   kept attention on CPU and ran seven dense operations on GPU.
   The [persistent worker trial](CLAIMS.md#sampled--persistent-gpu-worker)

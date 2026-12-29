@@ -1436,4 +1436,29 @@ It is not a serving benchmark. No Mac WebGPU run is implied.
 
 Next measure reuse across supplied documents within a fixed memory budget.
 Keep setup, transfer, compute, readback and peak memory separate. Longer
-sequences and independent query outputs still need their own checks.
+sequences and GPU query outputs still need their own checks.
+
+## Sampled · 9B query replay
+
+The [CPU probe](lab/nine_main.blood) over ab6e0ce ran on beefmarchy with
+Blood 0.0.26 native O1, four threads and a 600 s deadline. An isolated
+offline reference using the same locked runtime and revision as the
+[document replay](#sampled--9b-document-replay) called `encode_query` on
+the same invented text `a!1`. Before comparison we froze the query manifest
+at SHA-256 `682e03a4dbbe1540595dc19d4318979ad3b3e1897d5458507915be8ee4497e84`.
+
+The [pinned vocabulary test](lab/tokenizer_tests.blood) and the
+[fixed probe input](lab/nine_tests.blood) agree with the reference.
+The query uses IDs 248077, 64, 0 and 16. It attends to and retains all
+four positions. The document uses marker 248078 and omits position 2
+from its final output. Each role rejected the other's manifest with
+exit 4. An unknown argument returned 2.
+
+All 66,048 coordinates passed the document replay's unchanged finite
+absolute and relative error check. Peak absolute errors rounded up at
+layers 1, 4, 16 and 32 were 2.862e-6, 9.537e-6, 4.769e-6 and 3.052e-5.
+The peak over 512 normalized coordinates was below 7.451e-8. The CPU
+final F32 digest was
+`d3085272266ace6981c36d228bd05c8075c3f8399191dc9dda5c2f9686ba20ee`.
+This checks one short query on CPU. Ranking quality, mixed-model
+compatibility and arbitrary text remain open.

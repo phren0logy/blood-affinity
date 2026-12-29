@@ -73,6 +73,9 @@ test "pinned vocabulary smoke" {
         let doc = late.encode(.Document, "a!1")?
         assert doc.ids == [248078,64,0,16]
         assert doc.positions == [0,1,3]
+        let same_text = late.encode(.Query, "a!1")?
+        assert same_text.ids == [248077,64,0,16]
+        assert same_text.positions == [0,1,2,3]
         assert late.encode(.Query, "a!")?.ids == [248077,64,0]
         assert late.encode(.Document, "a!")?.positions == [0,1]
         assert late.encode(.Query, " a")?.ids == [248077,264]
