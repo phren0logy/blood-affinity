@@ -213,10 +213,12 @@ headers to replay. The caller needs no Unicode files or network access.
 
 The [Qwen3.5 implementation in Transformers 5.4.0](https://github.com/huggingface/transformers/blob/v5.4.0/src/transformers/models/qwen3_5/modeling_qwen3_5.py)
 provides comparison equations for scaled attention and recurrent gated delta
-updates. The [scalar kernels](affinity/attention.blood) stay private until a
+updates. The [attention kernels](affinity/attention.blood) stay private until a
 model caller defines the layer boundary. They share widened dot products
 and logical payload checks with projection. One head takes unpadded rows.
 Full attention includes every key and reuses one max-shifted softmax row.
+Four adjacent value channels share each token lookup in separate F64 lanes.
+Each lane sums in token order. Remaining channels use the scalar loop.
 The causal kernel starts at zero, decays state, predicts the current value,
 writes a gated residual along the key and reads with the scaled query.
 It takes prepared queries, keys and post-activation gate fractions.

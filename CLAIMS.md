@@ -578,3 +578,36 @@ matrix was available to check shape, positions, finiteness or norms.
 Full-length validity and timing remain open. Before another model run,
 isolate [full attention](affinity/attention.blood) on synthetic inputs to
 measure its quadratic work independently of the QKV projection.
+
+## Observed · Isolated full attention
+
+The [synthetic timing entry](lab/attention_timing.blood) (blob `876e7357`)
+uses eight query heads, two key/value heads and width 256. Equal groups
+of alternating signs yield logits ±1, so the signed difference in softmax
+mass is tanh(1). All channels matched their expected F32 values. The
+[weighted controls](affinity/weighted_attention_tests.blood) also cover
+three distinct token weights and compare a five-channel result bitwise
+with separate scalar reductions on seven irregular rows. Both passed
+on VM and native. Swapping the first two lanes in a disposable build
+failed the intended bitwise assertion.
+
+On the shared i7-13700K with Blood 0.0.26 (#9278c48e), Clang 23.1.5 and
+O1, compare cf6e259 with [four lanes](affinity/attention.blood) (blob
+`d224e83b`). Substitute the timing entry for [profile](lab/profile.blood)
+in the [disposable build](DESIGN.md#cpu-profiling-and-dense-projections).
+Run with `nice -n 15 timeout 10 ./candidate` in candidate, baseline,
+baseline, candidate order. Each process runs all four sizes once.
+Times in ms include one full attention call, excluding input construction
+and output checks.
+
+| Tokens | Scalar | Four lanes |
+| --- | ---: | ---: |
+| 64 | 12.4–14.3 | 10.3–10.9 |
+| 128 | 41.9–44.6 | 28.0–28.2 |
+| 256 | 170.1–170.3 | 110.8–123.1 |
+| 512 | 683.0–686.7 | 449.7–458.2 |
+
+The reduction uses the same output and score buffers. Doubling token
+count still quadruples the number of query/key pairs. This experiment
+does not attribute the full-document timeout to a specific call or
+establish latency at 4096 tokens. No model was run for this change.

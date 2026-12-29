@@ -91,9 +91,21 @@ priv fn full_attention(q: Matrix, k: Matrix, v: Matrix, width: u64, limit: u64) 
                 sum += weight
             }
             let value_start = (head / group) * value_width
-            for c in value_start..value_start + value_width {
+            // Adjacent channels share each row lookup. Each lane still visits tokens in order.
+            let c = value_start
+            while c + 4 <= value_start + value_width {
+                let acc = std.simd.f64x4.splat(0.0)
+                for j in 0..v.rows() {
+                    let x = v.row(j)?
+                    let lanes = std.simd.f64x4.from_array([x[c].to_f64(), x[c+1].to_f64(), x[c+2].to_f64(), x[c+3].to_f64()])
+                    acc = acc.add(lanes.mul(std.simd.f64x4.splat(scores[j])))
+                }
+                for lane in acc.to_array() { output.push((lane / sum).to_f32()) }
+                c += 4
+            }
+            for channel in c..value_start + value_width {
                 let value: f64 = 0.0
-                for j in 0..v.rows() { value += scores[j] * v.row(j)?[c].to_f64() }
+                for j in 0..v.rows() { value += scores[j] * v.row(j)?[channel].to_f64() }
                 output.push((value / sum).to_f32())
             }
         }
