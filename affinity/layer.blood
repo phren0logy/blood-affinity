@@ -33,11 +33,35 @@ priv fn dense(input: Matrix, weights: Matrix, limit: u64) -> Matrix fails { Matr
     if weights.width() != input.width() { fail .InvalidShape }
     let count = element_count(input.rows(), weights.rows()) ?? { fail .ByteOverflow }
     check_buffers(count, 0, limit)?
-    let values: Vec<f32> = Vec.with_capacity(count)
-    for i in 0..input.rows() {
-        let row = input.row(i)?
+    let values: Vec<f32> = Vec.filled(count,0.0)
+    let i: u64 = 0
+    // Four independent rows share each weight, preserving left-to-right f64 sums.
+    // If one packed column per input feature would exceed the budget, stay scalar.
+    let pack = input.width() >= 128 && input.width() <= (limit - count * 4) / 32
+    while pack && input.rows() - i >= 2 {
+        let block = std.num.min(4,input.rows() - i)
+        let a = input.row(i)?
+        let b = input.row(i+1)?
+        let c = input.row(i + std.num.min(2,block-1))?
+        let d = input.row(i + block-1)?
+        let packed: Vec<simd<f64,4>> = Vec.from_fn(a.len()) { k =>
+            std.simd.f64x4.from_array([a[k].to_f64(),b[k].to_f64(),c[k].to_f64(),d[k].to_f64()])
+        }
         for j in 0..weights.rows() {
-            values.push(dot_product(row, weights.row(j)?).to_f32())
+            let w = weights.row(j)?
+            let sum = std.simd.f64x4.splat(0.0)
+            for k in 0..w.len() {
+                sum = sum.add(packed[k].mul(std.simd.f64x4.splat(w[k].to_f64())))
+            }
+            let lanes = sum.to_array()
+            for lane in 0..block { values[(i+lane)*weights.rows()+j] = lanes[lane].to_f32() }
+        }
+        i += block
+    }
+    for r in i..input.rows() {
+        let row = input.row(r)?
+        for j in 0..weights.rows() {
+            values[r*weights.rows()+j] = dot_product(row, weights.row(j)?).to_f32()
         }
     }
     Matrix.from_vec(input.rows(), weights.rows(), move values, limit)?

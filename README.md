@@ -34,7 +34,7 @@ let passage = model.encode(.Document, "a!1")?
 Reuse the model. The [loader](affinity/cpu.blood) verifies lengths, SHA-256
 and tensor inventory. It performs no I/O. Raw inputs must be ASCII and free
 of added tokens. Check `metadata().truncated` before using results. Budget
-for both files and working buffers. Start with short inputs on this scalar path.
+for both files and working buffers. Start with short inputs. See the [CPU measurements](CLAIMS.md#observed--four-row-cpu-projection).
 
 ## Verify
 

@@ -444,3 +444,32 @@ handles unnormalized markers before normalizing remaining spans. Affinity
 rejects embedded markers. The [Sentence Transformers 6.0 mask](https://github.com/huggingface/sentence-transformers/blob/v6.0.0/sentence_transformers/multi_vector_encoder/modules/multi_vector_mask.py#L92-L152)
 compares token IDs after contextualization. Only exact skiplist IDs are
 removed for documents. The prefix and composite punctuation tokens remain.
+
+## CPU profiling and dense projections
+
+[The timing entry](lab/profile.blood) mirrors the invented inputs from
+[Avidity ba49a06](https://github.com/phren0logy/blood-avidity/blob/ba49a0683927d5c9e6aa9f878628477019a38299/lab/interop/joint/paraphrase_tests.blood).
+Use a disposable checkout with the private model cache. Copy the entry and
+[benchmark](lab/dense_bench.blood) into affinity/. Temporarily set
+`entry: "affinity.main"` and `caps: [.Env,.Fs,.Clock,.Stdio]` in the affinity
+package. Build with `blood build affinity.main --opt 1 --symbols -o candidate`.
+Repeat with the same driver against d066906 for the baseline. Run the two
+binaries in baseline, candidate, candidate, baseline order. Compare the
+stdout SHA-256 over all 15 final row buffers. Timings go to stderr.
+Run `blood profile --bin ./candidate --runs 1 --warmup 0` for each binary
+and `blood bench -k dense --samples 5 --warmup-ms 150 --min-ms 120` for
+each source. The benchmark uses the compiler's release settings.
+
+The first query follows file reads, hash checks, tokenizer setup and model
+loading. Repeat it three times, then retain all twelve document embeddings
+and encode B, C and E. These are process starts with uncontrolled filesystem
+cache state. They do not measure a cold disk or ranking. The final probe
+times a separate weight materialization and projection on seven input rows.
+It is a kernel sample, not a breakdown of all layer time.
+
+For widths of at least 128, four tokens share a traversal of each dense
+weight row. Pack input features as four f64 lanes and broadcast each weight.
+Duplicate the last active row for unused lanes and write only active results.
+Each lane accumulates in original feature order. Scratch costs 32 bytes per
+feature. Use the scalar loop for one row, smaller widths or insufficient
+scratch space. The caller's output budget and the embedding space stay fixed.

@@ -145,3 +145,16 @@ test "normalization and rotation restart at each head" {
     let expected: Vec<f64> = [1.0,1.0,1.0,-1.0, -0.301168679,1.381773291,1.381773291,0.301168679]
     assert close_rows(x, expected)
 }
+
+test "packed dense preserves scalar accumulation, partial blocks and budget fallback" {
+    let w = Matrix.from_vec(3,128,Vec.from_fn(384) { i => (i%17).to_f32() - 8.0 },1536)?
+    for rows in 1..10 {
+        let x = Matrix.from_vec(rows,128,Vec.from_fn(rows*128) { i => (i%31).to_f32()/7.0 - 1.0 },8192)?
+        let bytes = rows*12
+        let scalar = dense(x,w,bytes)?
+        let packed = dense(x,w,bytes+4096)?
+        assert scalar.values() == packed.values()
+        assert dense(x,w,bytes+4095)?.values() == scalar.values()
+        assert (try dense(x,w,bytes-1)) is .Err(.OverBudget)
+    }
+}

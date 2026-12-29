@@ -1,0 +1,15 @@
+namespace affinity
+
+// Seven tokens, 1024 channels and 6144 packed QKV outputs as in the C query.
+pub fn bench_dense(mut b: std.perf.Bencher) -> u64 {
+    let x = Matrix { rows: 7, width: 1024, values: Vec.filled(7168,0.5) }
+    let w = Matrix { rows: 6144, width: 1024, values: Vec.filled(6291456,0.25) }
+    let total: u64 = 0
+    while b.step() {
+        let result: Option<Matrix> = try dense(x,w,100663296)
+        let y = result ?? { assert false; return 0 }
+        assert y.values()[0] == 128.0
+        total += y.values().len()
+    }
+    total
+}

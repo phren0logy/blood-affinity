@@ -183,9 +183,9 @@ writes (2,2) and (4,6), averages to (3,4), rotates and normalizes to
 ## Observed · Miniature full-attention layer
 
 Blood 0.0.26, [layer](affinity/layer.blood) blob
-`72968fd08cdd687f4a9eb47c392b9166653def6e`,
+`f4f5dd5fa29ec265b95944d5ffd18c1e3c4fe70c`,
 [tests](affinity/layer_tests.blood) blob
-`a459a923c34326deea27c85d3fbb8254a2024561`.
+`68174730335f1e5c69f373878dbd54100a3ce462`.
 For inputs (1,±1), zero queries, keys and gate logits, unit gains and
 identity remaining matrices, an independent Blood f64 calculation on Strix
 gave attention residuals (1 + 0.5/√1.000001, ±1). Divide each by its RMS
@@ -396,3 +396,44 @@ The pinned tokenizer probe also verified NFC, all 35 added tokens marked
 unnormalized and a masked leading punctuation token consuming document
 capacity before clipping. These examples do not establish general Unicode
 equivalence, upstream runtime parity or ranking quality.
+
+## Observed · Four-row CPU projection
+
+[Matched protocol](DESIGN.md#cpu-profiling-and-dense-projections), Blood
+0.0.26 (#9278c48e), Linux x86-64, shared i7-13700K, Clang 23.1.5 at
+`--opt 1` to avoid the known O2/O3 loop-vectorization issue. Compare
+d066906 with [layer](affinity/layer.blood) blob
+`f4f5dd5fa29ec265b95944d5ffd18c1e3c4fe70c` using the [same entry](lab/profile.blood)
+blob `5b23ac3c2a4a25ae45b9d69e393cbe275af6844e`. Two processes per build,
+three warm repeats each. Observed ranges rounded to milliseconds.
+
+| Operation | Scalar ms | Packed ms |
+| --- | ---: | ---: |
+| Read three files | 1362–1433 | 1348–1380 |
+| Validate and load | 1037–1050 | 1035–1036 |
+| First C query after load | 928–1055 | 391–444 |
+| Warm C query | 927–1132 | 382–401 |
+| Twelve documents | 11240–11290 | 4622–4689 |
+| C query after documents and B | 919–953 | 384–390 |
+| Single seven-row QKV dense probe | 23–24 | 8–9 |
+
+All four runs produced SHA-256
+`e7e1a66a24169d485b429d5c9b23ba12bd10050f6149c17ae5ab6bb0aaa0b431`
+for the 15 embedding buffers. The first and repeated C vectors matched
+exactly in each process. Avidity's earlier 10.528 s development run uses
+different compiler settings and is excluded from this comparison.
+
+Blood profile classified both runs as compute bound. Whole-process wall
+time was 19.40 vs 10.29 seconds, instructions 341.76 vs 179.06 billion,
+peak RSS 4117.5 vs 4116.6 MiB, and allocation count 76.9k vs 80.0k.
+Cumulative allocated bytes and retained bytes were not measured. No
+sampling profiler was available. Changing dense alone removed more than
+half the warm inference time. The [synthetic benchmark](lab/dense_bench.blood)
+reported 19.78 vs 5.22 ms median over five samples. Treat those O3 results
+as provisional due to the compiler warning.
+
+The [fallback test](affinity/layer_tests.blood) checks exact scalar agreement
+for one through nine rows, partial blocks and tight budgets on VM and native.
+Both frozen comparisons passed in native development. The first reference
+also passed at O1 using the same probe body as a disposable main. No claim
+about untested machines, long sequences, external runtime parity or ranking.
