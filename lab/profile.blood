@@ -2,7 +2,7 @@ namespace affinity
 
 // Disposable native entry. Match the published Avidity development prompts.
 pub fn main() fails { std.sys.IoError, AssetError, TokenError, TensorError, MatrixError, GateError, EmbeddingError, ProjectionError } {
-    provide { std.sys.Host } {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
         let home = std.sys.Env.var("HOME") ?? ""
         let root = "$home/.cache/blood-affinity/7bba8e7cf2075dec747fa8557f41eb90e70361ed"
         let start = std.sys.Clock.now()
@@ -12,6 +12,8 @@ pub fn main() fails { std.sys.IoError, AssetError, TokenError, TensorError, Matr
         let read = std.sys.Clock.now()
         let model = LateCpu.load(move base,move projection,tokenizer)?
         let ready = std.sys.Clock.now()
+        let resident = std.perf.rss_bytes() ?? 0
+        std.sys.Stdio.eprintln("resident_after_load_bytes=$resident")
         std.sys.Stdio.eprintln("read_ns=${read-start} load_ns=${ready-read}")
         let prompt = "Where can I leave bags?"
         let begin = std.sys.Clock.now()
@@ -42,14 +44,5 @@ pub fn main() fails { std.sys.IoError, AssetError, TokenError, TensorError, Matr
             for x in item.matrix().values() { payload.push_u32_le(x.to_bits()) }
         }
         std.sys.Stdio.write_out(std.text.to_hex(std.crypto.sha256(payload.view_of()).to_vec()))?
-        let ids = model.tokenizer.encode_ascii(.Query,prompt)?.ids
-        let input = token_rows(model.stack.base,ids,100663296)?
-        let decode_start = std.perf.now_ns()
-        let w = weight(model.stack.base,"language_model.layers.0.linear_attn.in_proj_qkv.weight",2,100663296)?
-        let decoded = std.perf.now_ns()
-        let result = dense(input,w,100663296)?
-        let projected = std.perf.now_ns()
-        assert result.rows() == ids.len()
-        std.sys.Stdio.eprintln("rows=${ids.len()} decode_ns=${decoded-decode_start} dense_ns=${projected-decoded}")
     }
 }

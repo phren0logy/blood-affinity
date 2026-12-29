@@ -126,7 +126,7 @@ Tests also cover MAX and MIN_POSITIVE products, skipped masked rows, a zero
 after a valid row, invalid selections, width mismatch and a 16-byte logical
 budget versus 15. These observations cover a scalar kernel only.
 
-## Observed · ASCII scanning
+## Historical · ASCII scanning before Unicode support
 
 The same Late sources above add three ASCII tests. They check exact split
 boundaries for a contraction, spaces, digits, punctuation, CRLF and tab,
@@ -138,11 +138,11 @@ The regex dependency is pinned at Blood commit
 byte boundaries for composed and decomposed accents, Hangul, Arabic-Indic
 and fullwidth digits, CRLF and a Han character. No NFC or tokenizer parity claim.
 
-## Observed · Unicode 16 NFC experiment
+## Historical · Unicode 16 NFC experiment at 5a082f1
 
-On Linux x86-64, Blood 0.0.26 native development ran the [opt-in test](lab/nfc_tests.blood)
+On Linux x86-64, Blood 0.0.26 native development ran the [opt-in test](https://github.com/phren0logy/blood-affinity/blob/5a082f1/lab/nfc_tests.blood)
 blob `0a6ac872c8c9c7c6cc0596280ee2cff112d2a97a` against the
-[pinned Unicode inputs](DESIGN.md#unicode-16-nfc-experiment). All 19,965
+[original Unicode inputs](https://github.com/phren0logy/blood-affinity/blob/5a082f1/DESIGN.md#unicode-16-nfc-experiment). All 19,965
 rows normalized columns 1–3 to column 2 and columns 4–5 to column 4.
 Every Unicode scalar omitted from Part 1 normalized to itself. Allowing
 composition across an equal combining class failed the column assertion.
@@ -366,7 +366,7 @@ isolated full-attention test. Backend-specific causal masking and
 [external runtime parity](DESIGN.md#independent-reference-gap) remain
 unverified. No ranking or holdout evaluation ran.
 
-## Observed · Reusable LateCpu
+## Historical · Reusable LateCpu at 1678ff1
 
 Blood 0.0.26, [CPU path](affinity/cpu.blood) blob
 `8aed664a0982ad0bfe225d451fdaafa45c8c5d46`. The [ordinary tests](affinity/cpu_tests.blood)
@@ -397,7 +397,7 @@ unnormalized and a masked leading punctuation token consuming document
 capacity before clipping. These examples do not establish general Unicode
 equivalence, upstream runtime parity or ranking quality.
 
-## Observed · Four-row CPU projection
+## Historical · Four-row CPU projection at c40f436
 
 [Matched protocol](DESIGN.md#cpu-profiling-and-dense-projections), Blood
 0.0.26 (#9278c48e), Linux x86-64, shared i7-13700K, Clang 23.1.5 at
@@ -437,3 +437,67 @@ for one through nine rows, partial blocks and tight budgets on VM and native.
 Both frozen comparisons passed in native development. The first reference
 also passed at O1 using the same probe body as a disposable main. No claim
 about untested machines, long sequences, external runtime parity or ranking.
+
+## Observed · Prepared parallel CPU
+
+Blood 0.0.26 (#9278c48e), Clang 23.1.5 at O1 on the same shared i7-13700K.
+[Preparation](affinity/stack.blood) blob `08517326b703c0c0235cdbf50bad8b67106d5c56`
+validates all layers before returning. Only the 1,017,118,720-byte token
+table remains in raw storage. The [parallel kernel](affinity/layer.blood)
+blob `05bebd0f67b4232d6be827c465038ca6eec6b6f5` writes disjoint output
+chunks. The caller provides Tasks. [Tests](affinity/layer_tests.blood)
+compare 257 outputs and seven input rows against the scalar fallback
+exactly. Native PoolTasks checks cover partial chunks and partial lanes.
+
+The [matched runs](DESIGN.md#cpu-profiling-and-dense-projections) used
+c40f436 and the eight-worker implementation before extracting the inner
+dot product for benchmarking. Two processes per build with three warm
+repeats per process, uncontrolled filesystem cache. Milliseconds rounded.
+
+| Operation | c40f436 | Prepared, eight workers |
+| --- | ---: | ---: |
+| File reads | 1433–1472 | 1437–1455 |
+| Load including verification | 1036–1044 | 1746–1761 |
+| First luggage query | 417–433 | 76–85 |
+| Warm luggage query | 395–467 | 74–85 |
+| Twelve documents | 4902–4957 | 1238–1333 |
+| Luggage query after documents and B | 404–448 | 73–94 |
+
+After extraction the [driver](lab/profile.blood) measured 231–232 ms warm
+with one worker and 69–91 ms with eight. A separate eight-worker profile
+reported peak RSS 4172.4 MiB. Process RSS just after load was 2,032,332,800
+bytes in one run. Neither is cumulative allocation or isolated model size.
+All runs returned the preceding 15-buffer SHA-256. The pure [microbenchmark](lab/dense_bench.blood)
+now measures four rows without task scheduling because Blood bench cannot
+provide the scheduler. Its O3 result is excluded from the speed comparison.
+Use this path for repeated inference. Startup costs more, workloads vary,
+and the observed sub-100 ms warm times are not a latency guarantee.
+
+The [model](lab/model_tests.blood) and [passage](lab/passage_tests.blood)
+checks passed both frozen manifests at O1 with eight workers using their
+probe bodies in a disposable executable. No threshold changed. Upstream
+[mask inspection](DESIGN.md#validation-goals-and-remaining-work) supports
+the full-attention choice. External numerical parity remains inconclusive.
+
+## Observed · 9B feasibility
+
+The [two CPU tests](lab/gpu_tests.blood) at blob
+`a19cb5a223f47ad84bc5c458cf5f35fe2ae281ed` check the inferred parameter
+budget against the published total and the 4096-to-128 projection against
+7/√1192 followed by 127 copies of 3/√1192 within 1e−7. [Device support](DESIGN.md#bounded-9b-feasibility),
+16-bit accuracy and measured GPU memory remain open.
+
+## Observed · Unicode 9 NFC
+
+On Linux x86-64 with Blood 0.0.26 (#9278c48e) native development, the
+[production normalizer](affinity/nfc.blood) (blob `3d7873c6`) and
+[tables](affinity/nfc_tables.blood) (`486cd11c`) passed all five columns of
+all 18,722 rows of Unicode 9.0.0 NormalizationTest.txt. The
+[conformance test](lab/nfc_tests.blood) (`434bf6b4`) checks the corpus
+SHA-256 and counts 16,894 listed Part 1 scalars. All 1,095,170 other
+scalars normalized to themselves. Regeneration from both pinned UCD files
+reproduced the tables byte for byte. [Unit tests](affinity/nfc_tests.blood)
+include two inputs whose newer Unicode results differ. The pinned tokenizer
+produced identical IDs and retained positions for both spellings of é!1 in
+each role. This establishes conformance on the corpus. Upstream tokenizer
+execution and regex category parity remain open.

@@ -91,34 +91,37 @@ test "Unicode scanner preserves combining marks and separates multibyte numbers"
 
 test "normalized scanner keeps multibyte merges and checks embedded role tokens" {
     let late = tiny_late()?
-    let doc = encode_normalized(late,.Document,"é!1")?
+    let doc = late.encode(.Document,"é!1")?
+    assert late.encode(.Document,"é!1")?.ids == doc.ids
+    assert late.encode(.Query,"가")?.ids == late.encode(.Query,"가")?.ids
+    assert late.encode(.Query,"ﬁ")?.ids != late.encode(.Query,"fi")?.ids
     assert doc.ids == [248078,260,0,16]
     assert doc.positions == [0,1,3]
-    assert (try encode_normalized(late,.Query,"é[D] a")) is .Err(.SpecialToken)
+    assert (try late.encode(.Query,"é[D] a")) is .Err(.SpecialToken)
 }
 
 test "ASCII raw path shares merges and preserves document mask gaps" {
     let late = tiny_late()?
-    let d = late.encode_ascii(.Document, " a!1!!")?
+    let d = late.encode(.Document, " a!1!!")?
     assert d.ids == [248078,259,0,16,261]
     assert d.positions == [0,1,3,4]
-    let q = late.encode_ascii(.Query, "  a")?
+    let q = late.encode(.Query, "  a")?
     assert q.ids == [248077,220,259]
-    assert (try late.encode_ascii(.Query, "")) is .Err(.EmptyInput)
+    assert (try late.encode(.Query, "")) is .Err(.EmptyInput)
 }
 
-test "ASCII rejects unsupported input even beyond the clipping boundary" {
+test "raw text rejects embedded markers even beyond the clipping boundary" {
     let late = tiny_late()?
     for text in ["é", "é", "ﬁ", "가"] {
-        assert (try late.encode_ascii(.Query, text)) is .Err(.NonAscii)
+        assert late.encode(.Query,text)?.ids.len() > 1
     }
     for text in ["a[Q] b", "[D] x", "a<|endoftext|>"] {
-        assert (try late.encode_ascii(.Document, text)) is .Err(.SpecialToken)
+        assert (try late.encode(.Document, text)) is .Err(.SpecialToken)
     }
     let digits = ""
     for _ in 0..1024 { digits.push("1") }
-    let q = late.encode_ascii(.Query, digits)?
+    let q = late.encode(.Query, digits)?
     assert q.truncated && q.ids.len() == 1024
     digits.push("[Q] ")
-    assert (try late.encode_ascii(.Query, digits)) is .Err(.SpecialToken)
+    assert (try late.encode(.Query, digits)) is .Err(.SpecialToken)
 }

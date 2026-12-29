@@ -1,7 +1,7 @@
 namespace affinity
 
 @derive(Copy)
-pub enum TokenError { InvalidVocabulary, InvalidMerge, EmptyInput, NonAscii, SpecialToken, SplitFailed }
+pub enum TokenError { InvalidVocabulary, InvalidMerge, EmptyInput, SpecialToken, SplitFailed }
 
 @derive(Copy)
 priv struct Merge { priv rank: u64, priv id: u64 }
@@ -118,10 +118,13 @@ priv fn split_scanner() -> regex.Scanner fails { TokenError } {
     regex.scanner(compiled)
 }
 
-/// Only ASCII is accepted. Embedded added tokens are never ordinary pieces.
-pub fn Late.encode_ascii(late: Late, role: Role, text: str) -> TokenSequence fails { TokenError } {
-    if !std.text.is_ascii(text) { fail .NonAscii }
-    encode_normalized(late, role, text)?
+/// Normalize raw text to Unicode 9 NFC before splitting ordinary tokens.
+pub fn Late.encode(late: Late, role: Role, text: str) -> TokenSequence fails { TokenError } {
+    if std.text.is_ascii(text) { return encode_normalized(late,role,text)? }
+    for token in late.special {
+        if text.contains(token) { fail .SpecialToken }
+    }
+    encode_normalized(late,role,normalize_nfc(text))?
 }
 
 priv fn encode_normalized(late: Late, role: Role, text: str) -> TokenSequence fails { TokenError } {

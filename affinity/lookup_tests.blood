@@ -14,12 +14,14 @@ priv fn table(dtype: str, move shape: Vec<u64>) -> Tensors fails { TensorError }
 }
 
 test "select noncontiguous token rows and feed the independent layer fixture" {
-    let tensors = table("F32", [3,2])?
-    let ids: Vec<u64> = [2,0]
-    let input = token_rows(tensors, ids, 16)?
-    let hidden = apply_layer(mini_layer()?, input, 32)?
-    let expected: Vec<f64> = [2.5583343089410633,1.4225484489274107,2.5583343089410633,-0.8071640702292132]
-    assert close_rows(hidden, expected)
+    provide { std.tasks.PoolTasks } {
+        let tensors = table("F32", [3,2])?
+        let ids: Vec<u64> = [2,0]
+        let input = token_rows(tensors, ids, 16)?
+        let hidden = apply_layer(mini_layer()?, input, 32)?
+        let expected: Vec<f64> = [2.5583343089410633,1.4225484489274107,2.5583343089410633,-0.8071640702292132]
+        assert close_rows(hidden, expected)
+    }
 }
 
 test "late invalid selection and nonfinite payload leave the source reusable" {

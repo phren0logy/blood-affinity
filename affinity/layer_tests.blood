@@ -17,15 +17,17 @@ priv fn mini_layer() -> FullLayer fails { MatrixError } {
 }
 
 test "reject malformed packed head and residual widths and preserve hidden input" {
-    let layer = mini_layer()?
-    let input = identity_pair()?
-    assert (try apply_layer(layer, input, 31)) is .Err(.OverBudget)
-    layer.query_gate = identity_pair()?
-    assert (try apply_layer(layer, input, 32)) is .Err(.InvalidShape)
-    let bad = mini_layer()?
-    bad.mlp.down = Matrix.from_vec(1, 2, [1.0,1.0], 8)?
-    assert (try apply_layer(bad, input, 32)) is .Err(.InvalidShape)
-    assert input.values() == identity_pair()?.values()
+    provide { std.tasks.PoolTasks } {
+        let layer = mini_layer()?
+        let input = identity_pair()?
+        assert (try apply_layer(layer, input, 31)) is .Err(.OverBudget)
+        layer.query_gate = identity_pair()?
+        assert (try apply_layer(layer, input, 32)) is .Err(.InvalidShape)
+        let bad = mini_layer()?
+        bad.mlp.down = Matrix.from_vec(1, 2, [1.0,1.0], 8)?
+        assert (try apply_layer(bad, input, 32)) is .Err(.InvalidShape)
+        assert input.values() == identity_pair()?.values()
+    }
 }
 
 test "nonzero learned norm offsets scale each channel independently" {
@@ -45,40 +47,44 @@ priv fn close_rows(actual: Matrix, expected: [f64]) -> bool {
 }
 
 test "two token miniature layer agrees with independent f64 residuals and embeddings" {
-    let input = Matrix.from_vec(2, 2, [1.0,1.0,1.0,-1.0], 16)?
-    let layer = mini_layer()?
-    let attention = mix(layer, input, 32)?
-    let h: Vec<f64> = [1.4999997500001876,1.0,1.4999997500001876,-1.0]
-    assert close_rows(attention, h)
-    let hidden = apply_layer(layer, input, 32)?
-    let y: Vec<f64> = [2.5583343089410633,1.4225484489274107,2.5583343089410633,-0.8071640702292132]
-    assert close_rows(hidden, y)
-    let info = Metadata {
-        role: .Document, positions: [0,1], truncated: false,
-        model_revision: "toy-layer-1", space_id: "mini-layer-v1"
+    provide { std.tasks.PoolTasks } {
+        let input = Matrix.from_vec(2, 2, [1.0,1.0,1.0,-1.0], 16)?
+        let layer = mini_layer()?
+        let attention = mix(layer, input, 32)?
+        let h: Vec<f64> = [1.4999997500001876,1.0,1.4999997500001876,-1.0]
+        assert close_rows(attention, h)
+        let hidden = apply_layer(layer, input, 32)?
+        let y: Vec<f64> = [2.5583343089410633,1.4225484489274107,2.5583343089410633,-0.8071640702292132]
+        assert close_rows(hidden, y)
+        let info = Metadata {
+            role: .Document, positions: [0,1], truncated: false,
+            model_revision: "toy-layer-1", space_id: "mini-layer-v1"
+        }
+        let e = project(hidden, identity_pair()?, move info, 32)?
+        let expected: Vec<f64> = [0.8739756977905854,0.48596962834261476,0.9536608773614651,-0.3008835837830981]
+        assert close_rows(e.matrix(), expected)
     }
-    let e = project(hidden, identity_pair()?, move info, 32)?
-    let expected: Vec<f64> = [0.8739756977905854,0.48596962834261476,0.9536608773614651,-0.3008835837830981]
-    assert close_rows(e.matrix(), expected)
 }
 
 test "opposite inputs distinguish packed query and output gate halves" {
-    let layer = mini_layer()?
-    layer.key = identity_pair()?
-    layer.query_gate = Matrix.from_vec(4, 2, [1.0,0.0,0.0,1.0, 0.0,1.0,0.0,-1.0], 32)?
-    let input = Matrix.from_vec(2, 2, [1.0,1.0,-1.0,-1.0], 16)?
-    let mixed = mix(layer, input, 32)?
-    // Antipodal keys give logits +a and -a. Their weight difference is tanh(a).
-    let eps: f64 = 0.000001
-    let v = 1.0 / (1.0 + eps).sqrt()
-    let two: f64 = 2.0
-    let a = two.sqrt() / (1.0 + eps * (1.0 + eps))
-    let ratio = (2.0 * a).exp()
-    let magnitude = v * (ratio - 1.0) / (ratio + 1.0)
-    let high = 1.0 + magnitude / (1.0 + (-v).exp())
-    let low = 1.0 + magnitude / (1.0 + v.exp())
-    let expected: Vec<f64> = [high, low, -low, -high]
-    assert close_rows(mixed, expected)
+    provide { std.tasks.PoolTasks } {
+        let layer = mini_layer()?
+        layer.key = identity_pair()?
+        layer.query_gate = Matrix.from_vec(4, 2, [1.0,0.0,0.0,1.0, 0.0,1.0,0.0,-1.0], 32)?
+        let input = Matrix.from_vec(2, 2, [1.0,1.0,-1.0,-1.0], 16)?
+        let mixed = mix(layer, input, 32)?
+        // Antipodal keys give logits +a and -a. Their weight difference is tanh(a).
+        let eps: f64 = 0.000001
+        let v = 1.0 / (1.0 + eps).sqrt()
+        let two: f64 = 2.0
+        let a = two.sqrt() / (1.0 + eps * (1.0 + eps))
+        let ratio = (2.0 * a).exp()
+        let magnitude = v * (ratio - 1.0) / (ratio + 1.0)
+        let high = 1.0 + magnitude / (1.0 + (-v).exp())
+        let low = 1.0 + magnitude / (1.0 + v.exp())
+        let expected: Vec<f64> = [high, low, -low, -high]
+        assert close_rows(mixed, expected)
+    }
 }
 
 test "Late text rotary pairs split halves and leaves 192 pass-through channels" {
@@ -104,37 +110,41 @@ test "Late text rotary pairs split halves and leaves 192 pass-through channels" 
 }
 
 test "rotate before attention and reject partial pairs" {
-    let layer = mini_layer()?
-    layer.key = identity_pair()?
-    layer.query_gate = Matrix.from_vec(4, 2, [1.0,0.0,0.0,1.0, 0.0,0.0,0.0,0.0], 32)?
-    let input = identity_pair()?
-    layer.rotary_width = 1
-    assert (try apply_layer(layer, input, 32)) is .Err(.InvalidShape)
-    layer.rotary_width = 4
-    assert (try apply_layer(layer, input, 32)) is .Err(.InvalidShape)
-    layer.rotary_width = 2
-    let out = mix(layer, input, 32)?
-    // After a one-radian turn the opposite key contributes a negative logit.
-    let two: f64 = 2.0
-    let eps: f64 = 0.000001
-    let gap = two.sqrt() * (1.0 + 0.8414709848078965) / (1.0 + eps * (1.0 + 2.0 * eps))
-    let cross = 0.5 / (0.5 + eps).sqrt() / (1.0 + gap.exp())
-    assert (out.row(0)?[1].to_f64() - cross).abs() < 0.000001
-    assert (out.row(1)?[0].to_f64() - cross).abs() < 0.000001
+    provide { std.tasks.PoolTasks } {
+        let layer = mini_layer()?
+        layer.key = identity_pair()?
+        layer.query_gate = Matrix.from_vec(4, 2, [1.0,0.0,0.0,1.0, 0.0,0.0,0.0,0.0], 32)?
+        let input = identity_pair()?
+        layer.rotary_width = 1
+        assert (try apply_layer(layer, input, 32)) is .Err(.InvalidShape)
+        layer.rotary_width = 4
+        assert (try apply_layer(layer, input, 32)) is .Err(.InvalidShape)
+        layer.rotary_width = 2
+        let out = mix(layer, input, 32)?
+        // After a one-radian turn the opposite key contributes a negative logit.
+        let two: f64 = 2.0
+        let eps: f64 = 0.000001
+        let gap = two.sqrt() * (1.0 + 0.8414709848078965) / (1.0 + eps * (1.0 + 2.0 * eps))
+        let cross = 0.5 / (0.5 + eps).sqrt() / (1.0 + gap.exp())
+        assert (out.row(0)?[1].to_f64() - cross).abs() < 0.000001
+        assert (out.row(1)?[0].to_f64() - cross).abs() < 0.000001
+    }
 }
 
 test "two gated queries reuse a single value with independent gate channels" {
-    let layer = mini_layer()?
-    layer.query_norm = Matrix.from_vec(1, 1, [0.0], 4)?
-    layer.key_norm = Matrix.from_vec(1, 1, [0.0], 4)?
-    layer.key = Matrix.from_vec(1, 2, [0.0,0.0], 8)?
-    layer.value = Matrix.from_vec(1, 2, [1.0,0.0], 8)?
-    layer.query_gate = Matrix.from_vec(4, 2, [0.0,0.0, 1000.0,0.0, 0.0,0.0, -1000.0,0.0], 32)?
-    let x = Matrix.from_vec(1, 2, [1.0,1.0], 8)?
-    let expected: Vec<f64> = [1.999999500000375,1.0]
-    assert close_rows(mix(layer,x,16)?, expected)
-    layer.key_norm = Matrix.from_vec(1, 2, [0.0,0.0], 8)?
-    assert (try mix(layer,x,16)) is .Err(.InvalidShape)
+    provide { std.tasks.PoolTasks } {
+        let layer = mini_layer()?
+        layer.query_norm = Matrix.from_vec(1, 1, [0.0], 4)?
+        layer.key_norm = Matrix.from_vec(1, 1, [0.0], 4)?
+        layer.key = Matrix.from_vec(1, 2, [0.0,0.0], 8)?
+        layer.value = Matrix.from_vec(1, 2, [1.0,0.0], 8)?
+        layer.query_gate = Matrix.from_vec(4, 2, [0.0,0.0, 1000.0,0.0, 0.0,0.0, -1000.0,0.0], 32)?
+        let x = Matrix.from_vec(1, 2, [1.0,1.0], 8)?
+        let expected: Vec<f64> = [1.999999500000375,1.0]
+        assert close_rows(mix(layer,x,16)?, expected)
+        layer.key_norm = Matrix.from_vec(1, 2, [0.0,0.0], 8)?
+        assert (try mix(layer,x,16)) is .Err(.InvalidShape)
+    }
 }
 
 test "normalization and rotation restart at each head" {
@@ -147,14 +157,24 @@ test "normalization and rotation restart at each head" {
 }
 
 test "packed dense preserves scalar accumulation, partial blocks and budget fallback" {
-    let w = Matrix.from_vec(3,128,Vec.from_fn(384) { i => (i%17).to_f32() - 8.0 },1536)?
-    for rows in 1..10 {
-        let x = Matrix.from_vec(rows,128,Vec.from_fn(rows*128) { i => (i%31).to_f32()/7.0 - 1.0 },8192)?
-        let bytes = rows*12
-        let scalar = dense(x,w,bytes)?
-        let packed = dense(x,w,bytes+4096)?
-        assert scalar.values() == packed.values()
-        assert dense(x,w,bytes+4095)?.values() == scalar.values()
-        assert (try dense(x,w,bytes-1)) is .Err(.OverBudget)
+    provide { std.tasks.PoolTasks } {
+        let w = Matrix.from_vec(3,128,Vec.from_fn(384) { i => (i%17).to_f32() - 8.0 },1536)?
+        for rows in 1..10 {
+            let x = Matrix.from_vec(rows,128,Vec.from_fn(rows*128) { i => (i%31).to_f32()/7.0 - 1.0 },8192)?
+            let bytes = rows*12
+            let scalar = dense(x,w,bytes)?
+            let packed = dense(x,w,bytes+4192)?
+            assert scalar.values() == packed.values()
+            assert dense(x,w,bytes+4191)?.values() == scalar.values()
+            assert (try dense(x,w,bytes-1)) is .Err(.OverBudget)
+        }
     }
+}
+
+test "parallel projection preserves order across partial output chunks" {
+    let w = Matrix.from_vec(257,128,Vec.from_fn(32896) { i => (i%73).to_f32()/13.0 },131584)?
+    let x = Matrix.from_vec(7,128,Vec.from_fn(896) { i => (i%41).to_f32() - 19.0 },3584)?
+    let expected = provide { std.tasks.PoolTasks } { dense(x,w,7196)? }
+    let actual = provide { std.tasks.PoolTasks } { dense(x,w,65536)? }
+    assert actual.values() == expected.values()
 }

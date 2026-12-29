@@ -29,7 +29,15 @@ priv fn rms(input: Matrix, offset: Matrix, limit: u64) -> Matrix fails { MatrixE
     move result
 }
 
-priv fn dense(input: Matrix, weights: Matrix, limit: u64) -> Matrix fails { MatrixError } {
+priv fn packed_dot(packed: [simd<f64,4>], weights: [f32]) -> simd<f64,4> {
+    let sum = std.simd.f64x4.splat(0.0)
+    for k in 0..packed.len() {
+        sum = sum.add(packed[k].mul(std.simd.f64x4.splat(weights[k].to_f64())))
+    }
+    sum
+}
+
+priv fn dense(input: Matrix, weights: Matrix, limit: u64) -> Matrix needs { std.tasks.Tasks } fails { MatrixError } {
     if weights.width() != input.width() { fail .InvalidShape }
     let count = element_count(input.rows(), weights.rows()) ?? { fail .ByteOverflow }
     check_buffers(count, 0, limit)?
@@ -37,7 +45,7 @@ priv fn dense(input: Matrix, weights: Matrix, limit: u64) -> Matrix fails { Matr
     let i: u64 = 0
     // Four independent rows share each weight, preserving left-to-right f64 sums.
     // If one packed column per input feature would exceed the budget, stay scalar.
-    let pack = input.width() >= 128 && input.width() <= (limit - count * 4) / 32
+    let pack = input.width() >= 128 && input.width() + weights.rows() <= (limit - count * 4) / 32
     while pack && input.rows() - i >= 2 {
         let block = std.num.min(4,input.rows() - i)
         let a = input.row(i)?
@@ -47,13 +55,17 @@ priv fn dense(input: Matrix, weights: Matrix, limit: u64) -> Matrix fails { Matr
         let packed: Vec<simd<f64,4>> = Vec.from_fn(a.len()) { k =>
             std.simd.f64x4.from_array([a[k].to_f64(),b[k].to_f64(),c[k].to_f64(),d[k].to_f64()])
         }
-        for j in 0..weights.rows() {
-            let w = weights.row(j)?
-            let sum = std.simd.f64x4.splat(0.0)
-            for k in 0..w.len() {
-                sum = sum.add(packed[k].mul(std.simd.f64x4.splat(w[k].to_f64())))
+        let sums = Vec.filled(weights.rows(),std.simd.f64x4.splat(0.0))
+        let data = weights.values()
+        let width = a.len()
+        std.tasks.par_for_chunks_mut(mut sums,128) { index, mut chunk =>
+            for j in 0..chunk.len() {
+                let start = (index*128+j)*width
+                chunk[j] = packed_dot(packed,data[start..start+width])
             }
-            let lanes = sum.to_array()
+        }
+        for j in 0..weights.rows() {
+            let lanes = sums[j].to_array()
             for lane in 0..block { values[(i+lane)*weights.rows()+j] = lanes[lane].to_f32() }
         }
         i += block
@@ -83,7 +95,7 @@ priv fn sigmoid(x: f64) -> f64 {
     e / (1.0 + e)
 }
 
-priv fn feed_forward(layer: Mlp, input: Matrix, limit: u64) -> Matrix fails { MatrixError } {
+priv fn feed_forward(layer: Mlp, input: Matrix, limit: u64) -> Matrix needs { std.tasks.Tasks } fails { MatrixError } {
     let norm = rms(input, layer.post, limit)?
     let gate = dense(norm, layer.gate, limit)?
     let up = dense(norm, layer.up, limit)?
@@ -98,7 +110,7 @@ priv fn feed_forward(layer: Mlp, input: Matrix, limit: u64) -> Matrix fails { Ma
 }
 
 
-priv fn apply_layer(layer: FullLayer, input: Matrix, limit: u64) -> Matrix fails { MatrixError } {
+priv fn apply_layer(layer: FullLayer, input: Matrix, limit: u64) -> Matrix needs { std.tasks.Tasks } fails { MatrixError } {
     let attention = mix(layer, input, limit)?
     feed_forward(layer.mlp, attention, limit)?
 }
@@ -149,7 +161,7 @@ priv fn rotate_text(mut m: Matrix, width: u64, rotary: u64) fails { MatrixError 
     }
 }
 
-priv fn mix(layer: FullLayer, input: Matrix, limit: u64) -> Matrix fails { MatrixError } {
+priv fn mix(layer: FullLayer, input: Matrix, limit: u64) -> Matrix needs { std.tasks.Tasks } fails { MatrixError } {
     let width = layer.query_norm.width()
     let kv = layer.key.rows()
     let queries = layer.query_gate.rows() / 2

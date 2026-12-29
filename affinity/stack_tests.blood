@@ -28,7 +28,7 @@ priv fn open_toy(move file: ToyFile) -> Tensors fails { TensorError } {
     Tensors.open(bytes.into_vec(), file.specs, 32768)?
 }
 
-priv fn toy_stack(pairs: u64, qk: f32, value: f32) -> Stack fails { TensorError } {
+priv fn toy_source(pairs: u64, qk: f32, value: f32) -> Source fails { TensorError } {
     let base = ToyFile { specs: [], payload: std.bytes.Bytes.new() }
     base.add_weight("language_model.embed_tokens.weight",[3,2],[1.0,1.0,1.0,-1.0,2.0,1.0])
     base.add_weight("language_model.norm.weight",[2],[1.0,0.0])
@@ -61,39 +61,47 @@ priv fn toy_stack(pairs: u64, qk: f32, value: f32) -> Stack fails { TensorError 
     }
     let projection = ToyFile { specs: [], payload: std.bytes.Bytes.new() }
     projection.add_weight("linear.weight",[2,2],[1.0,0.0,0.0,-1.0])
-    Stack { base: open_toy(move base)?, projection: open_toy(move projection)?, layers: 2 * pairs, rotary: 2 }
+    Source { base: open_toy(move base)?, projection: open_toy(move projection)?, layers: 2 * pairs, rotary: 2 }
+}
+
+priv fn toy_stack(pairs: u64, qk: f32, value: f32) -> Stack fails { MatrixError, TensorError } {
+    prepare(toy_source(pairs,qk,value)?,48)?
 }
 
 test "two serialized layers preserve both residuals before the final reflected projection" {
-    let stack = toy_stack(1,1000.0,100.0)?
-    let ids: Vec<u64> = [0,0]
-    let result = run_stack(stack, ids, toy(.Document,[0,1]), 32)?
-    // Scalar positive states normalize to one within 1e-9. Both inputs
-    // become (a,1), so uniform attention adds half the swapped RMS row.
-    let a: f64 = 1.731058116
-    let d = ((a*a + 1.0) / 2.0 + 0.000001).sqrt()
-    let x = a + 0.5/d
-    let y = 1.0 + 0.5*a/d
-    let rows = token_rows(stack.base, ids, 32)?
-    let first = run_layer(stack, 0, rows, 32)?
-    let after_delta: Vec<f64> = [a,1.0,a,1.0]
-    assert close_rows(first,after_delta)
-    let after_full: Vec<f64> = [x,y,x,y]
-    assert close_rows(run_layer(stack, 1, first, 32)?,after_full)
-    // The last gain doubles x. The common RMS divisor cancels in L2.
-    let length = (4.0*x*x + y*y).sqrt()
-    let expected: Vec<f64> = [2.0*x/length,-y/length,2.0*x/length,-y/length]
-    assert close_rows(result.matrix(),expected)
+    provide { std.tasks.PoolTasks } {
+        let stack = toy_stack(1,1000.0,100.0)?
+        let ids: Vec<u64> = [0,0]
+        let result = run_stack(stack, ids, toy(.Document,[0,1]), 32)?
+        // Scalar positive states normalize to one within 1e-9. Both inputs
+        // become (a,1), so uniform attention adds half the swapped RMS row.
+        let a: f64 = 1.731058116
+        let d = ((a*a + 1.0) / 2.0 + 0.000001).sqrt()
+        let x = a + 0.5/d
+        let y = 1.0 + 0.5*a/d
+        let rows = token_rows(stack.base, ids, 32)?
+        let first = run_layer(stack, 0, rows, 32)?
+        let after_delta: Vec<f64> = [a,1.0,a,1.0]
+        assert close_rows(first,after_delta)
+        let after_full: Vec<f64> = [x,y,x,y]
+        assert close_rows(run_layer(stack, 1, first, 32)?,after_full)
+        // The last gain doubles x. The common RMS divisor cancels in L2.
+        let length = (4.0*x*x + y*y).sqrt()
+        let expected: Vec<f64> = [2.0*x/length,-y/length,2.0*x/length,-y/length]
+        assert close_rows(result.matrix(),expected)
+    }
 }
 
 test "stack rejects missing later layers and limits before returning an embedding" {
-    let stack = toy_stack(1,1000.0,100.0)?
-    let ids: Vec<u64> = [0,1]
-    assert try { let _ = run_stack(stack,ids,toy(.Query,[0]),23)?; false } catch { MatrixError.OverBudget => true, _ => ? }
-    stack.layers = 3
-    assert try { let _ = run_stack(stack,ids,toy(.Query,[0]),32)?; false } catch { TensorError.Missing => true, _ => ? }
-    stack.layers = 2
-    assert run_stack(stack,ids,toy(.Query,[0]),32)?.matrix().rows() == 1
+    provide { std.tasks.PoolTasks } {
+        let stack = toy_stack(1,1000.0,100.0)?
+        let ids: Vec<u64> = [0,1]
+        assert try { let _ = run_stack(stack,ids,toy(.Query,[0]),23)?; false } catch { MatrixError.OverBudget => true, _ => ? }
+        let missing = toy_source(1,1000.0,100.0)?
+        missing.layers = 3
+        assert try { let _ = prepare(move missing,48)?; false } catch { TensorError.Missing => true, _ => ? }
+        assert run_stack(stack,ids,toy(.Query,[0]),32)?.matrix().rows() == 1
+    }
 }
 
 test "weight decoding rejects a non-depthwise convolution and nonfinite payload" {
@@ -107,55 +115,58 @@ test "weight decoding rejects a non-depthwise convolution and nonfinite payload"
 
 test "pinned stack rejects incomplete inventory before trying projection" {
     let base = fixture("{}",0)
-    assert (try pinned_stack(move base, [])) is .Err(.Missing)
+    assert try { let _ = pinned_stack(move base,[])?; false } catch { TensorError.Missing => true, _ => ? }
 }
 
-test "reject malformed retention before lookup or any layer allocation" {
-    let stack = toy_stack(1,1000.0,100.0)?
-    let ids: Vec<u64> = [0,1]
-    assert try { let _ = run_stack(stack,ids,toy(.Document,[0,2]),0)?; false } catch { MatrixError.RowOutOfBounds => true, _ => ? }
-    assert try { let _ = run_stack(stack,ids,toy(.Query,[1,0]),0)?; false } catch { EmbeddingError.PositionOrder => true, _ => ? }
-    assert try { let _ = run_stack(stack,ids,toy(.Query,[]),0)?; false } catch { MatrixError.InvalidShape => true, _ => ? }
-    assert run_stack(stack,ids,toy(.Query,[1]),32)?.metadata().positions == [1]
+test "reject malformed retention before lookup or layer execution" {
+    provide { std.tasks.PoolTasks } {
+        let stack = toy_stack(1,1000.0,100.0)?
+        let ids: Vec<u64> = [0,1]
+        assert try { let _ = run_stack(stack,ids,toy(.Document,[0,2]),0)?; false } catch { MatrixError.RowOutOfBounds => true, _ => ? }
+        assert try { let _ = run_stack(stack,ids,toy(.Query,[1,0]),0)?; false } catch { EmbeddingError.PositionOrder => true, _ => ? }
+        assert try { let _ = run_stack(stack,ids,toy(.Query,[]),0)?; false } catch { MatrixError.InvalidShape => true, _ => ? }
+        assert run_stack(stack,ids,toy(.Query,[1]),32)?.metadata().positions == [1]
+    }
 }
 
-test "the twelfth layer must be bound even when only the first token is retained" {
-    let stack = toy_stack(6,2.0,1.0)?
-    let ids: Vec<u64> = [0,1,2]
-    let _ = stack.base.spans.remove("language_model.layers.11.self_attn.o_proj.weight")
-    assert try { let _ = run_stack(stack,ids,toy(.Document,[0]),48)?; false } catch { TensorError.Missing => true, _ => ? }
+test "preparation requires the twelfth layer before any token selection" {
+    let source = toy_source(6,2.0,1.0)?
+    let _ = source.base.spans.remove("language_model.layers.11.self_attn.o_proj.weight")
+    assert try { let _ = prepare(move source,48)?; false } catch { TensorError.Missing => true, _ => ? }
 }
 
 test "twelve serialized layers agree with independent scalar residuals and retained embeddings" {
-    let stack = toy_stack(6,2.0,1.0)?
-    let ids: Vec<u64> = [0,1,2]
-    // Independent f64 recurrence and uniform mixing, computed on Strix.
-    let middle: Vec<f64> = [
-        3.8218855546498576,2.9329484572745375,
-        4.468119261492356,0.9329484572745373,
-        5.418349973190049,2.9329484572745375
-    ]
-    let last: Vec<f64> = [
-        7.244679017260613,4.864766990937595,
-        8.560063620567352,2.8647669909375946,
-        9.143028396951904,4.864766990937595
-    ]
-    let hidden = token_rows(stack.base, ids, 48)?
-    for i in 0..12 {
-        hidden = run_layer(stack, i, hidden, 48)?
-        if i == 5 {
-            for j in 0..6 { assert (hidden.values()[j].to_f64() - middle[j]).abs() < 0.00001 }
+    provide { std.tasks.PoolTasks } {
+        let stack = toy_stack(6,2.0,1.0)?
+        let ids: Vec<u64> = [0,1,2]
+        // Independent f64 recurrence and uniform mixing, computed on Strix.
+        let middle: Vec<f64> = [
+            3.8218855546498576,2.9329484572745375,
+            4.468119261492356,0.9329484572745373,
+            5.418349973190049,2.9329484572745375
+        ]
+        let last: Vec<f64> = [
+            7.244679017260613,4.864766990937595,
+            8.560063620567352,2.8647669909375946,
+            9.143028396951904,4.864766990937595
+        ]
+        let hidden = token_rows(stack.base, ids, 48)?
+        for i in 0..12 {
+            hidden = run_layer(stack, i, hidden, 48)?
+            if i == 5 {
+                for j in 0..6 { assert (hidden.values()[j].to_f64() - middle[j]).abs() < 0.00001 }
+            }
         }
+        for j in 0..6 { assert (hidden.values()[j].to_f64() - last[j]).abs() < 0.00001 }
+        let expected: Vec<f64> = [
+            0.9479944522456196,-0.3182868494165721,
+            0.9862870998073231,-0.16503865230199785,
+            0.9663862758669263,-0.2570944686609435
+        ]
+        let query = run_stack(stack,ids,toy(.Query,[0,1,2]),48)?
+        assert close_rows(query.matrix(),expected)
+        let doc = run_stack(stack,ids,toy(.Document,[0,2]),48)?
+        assert doc.matrix().row(0)? == query.matrix().row(0)?
+        assert doc.matrix().row(1)? == query.matrix().row(2)?
     }
-    for j in 0..6 { assert (hidden.values()[j].to_f64() - last[j]).abs() < 0.00001 }
-    let expected: Vec<f64> = [
-        0.9479944522456196,-0.3182868494165721,
-        0.9862870998073231,-0.16503865230199785,
-        0.9663862758669263,-0.2570944686609435
-    ]
-    let query = run_stack(stack,ids,toy(.Query,[0,1,2]),48)?
-    assert close_rows(query.matrix(),expected)
-    let doc = run_stack(stack,ids,toy(.Document,[0,2]),48)?
-    assert doc.matrix().row(0)? == query.matrix().row(0)?
-    assert doc.matrix().row(1)? == query.matrix().row(2)?
 }

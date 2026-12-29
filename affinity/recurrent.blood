@@ -56,7 +56,7 @@ priv fn delta_channel(x: Matrix, start: u64, width: u64, normalize: bool, limit:
     Matrix.from_vec(x.rows(), width, move values, limit)?
 }
 
-priv fn recurrent(input: Matrix, weights: DeltaInput, limit: u64) -> Matrix fails { MatrixError, GateError } {
+priv fn recurrent(input: Matrix, weights: DeltaInput, limit: u64) -> Matrix needs { std.tasks.Tasks } fails { MatrixError, GateError } {
     let heads = weights.a.rows()
     let block = weights.qkv.rows() / 3
     if weights.qkv.rows() % 3 != 0 || block % heads != 0 || weights.b.rows() != heads ||
@@ -97,7 +97,7 @@ priv struct DeltaLayer {
     priv mlp: Mlp
 }
 
-priv fn apply_delta(layer: DeltaLayer, input: Matrix, limit: u64) -> Matrix fails { MatrixError, GateError } {
+priv fn apply_delta(layer: DeltaLayer, input: Matrix, limit: u64) -> Matrix needs { std.tasks.Tasks } fails { MatrixError, GateError } {
     let norm = rms(input, layer.pre, limit)?
     let state = recurrent(norm, layer.input, limit)?
     let width = state.width() / layer.input.a.rows()

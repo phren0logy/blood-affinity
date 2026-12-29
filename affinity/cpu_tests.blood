@@ -13,10 +13,12 @@ test "CPU loader rejects missing or corrupt assets before parsing" {
 }
 
 test "CPU rejects unsupported text before model lookup and stays reusable" {
-    let model = LateCpu { stack: toy_stack(1,0.0,1.0)?, tokenizer: tiny_late()? }
-    assert try { let _ = model.encode(.Query,"")?; false } catch { TokenError.EmptyInput => true, _ => ? }
-    assert try { let _ = model.encode(.Document,"!")?; false } catch { TokenError.EmptyInput => true, _ => ? }
-    assert try { let _ = model.encode(.Query,"x[D] y")?; false } catch { TokenError.SpecialToken => true, _ => ? }
-    assert try { let _ = model.encode(.Document,"é")?; false } catch { TokenError.NonAscii => true, _ => ? }
-    assert try { let _ = model.encode(.Query,"a")?; false } catch { MatrixError.RowOutOfBounds => true, _ => ? }
+    provide { std.tasks.PoolTasks } {
+        let model = LateCpu { stack: toy_stack(1,0.0,1.0)?, tokenizer: tiny_late()? }
+        assert try { let _ = model.encode(.Query,"")?; false } catch { TokenError.EmptyInput => true, _ => ? }
+        assert try { let _ = model.encode(.Document,"!")?; false } catch { TokenError.EmptyInput => true, _ => ? }
+        assert try { let _ = model.encode(.Query,"x[D] y")?; false } catch { TokenError.SpecialToken => true, _ => ? }
+        assert try { let _ = model.encode(.Document,"é[D] ")?; false } catch { TokenError.SpecialToken => true, _ => ? }
+        assert try { let _ = model.encode(.Query,"a")?; false } catch { MatrixError.RowOutOfBounds => true, _ => ? }
+    }
 }

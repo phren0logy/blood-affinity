@@ -9,13 +9,11 @@ the vectors to rank passages.
 **Current scope** · Affinity validates finite row-major matrices and
 [role-specific token embeddings](DESIGN.md#embedding-contract-v1). It checks supplied
 [SafeTensors bytes](affinity/tensors.blood) and applies [Late byte-pair rules](affinity/late.blood)
-to ASCII or caller-normalized, pre-split text. A [scalar kernel](affinity/projection.blood)
+to Unicode text or caller-normalized, pre-split pieces. A [scalar kernel](affinity/projection.blood)
 projects and normalizes supplied hidden states. The [CPU stack](affinity/stack.blood)
 runs two- and twelve-layer synthetic fixtures. An [opt-in CPU test](lab/model_tests.blood)
-also matched an independent Blood calculation on invented ASCII inputs
+also matched independent Blood calculations on invented ASCII and Unicode inputs
 with pinned weights. External runtime parity remains open.
-[Unicode normalization](DESIGN.md#unicode-16-nfc-experiment)
-is confined to an opt-in experiment.
 
 See [How the phren0logy Blood projects fit together](docs/blood-ecosystem.md)
 for independent uses and planned integrations.
@@ -27,14 +25,19 @@ SafeTensors files in base, dense order and borrow the tokenizer JSON bytes.
 
 ```blood
 let model = affinity.LateCpu.load(move base, move dense, tokenizer)?
-let query = model.encode(.Query, "a!")?
-let passage = model.encode(.Document, "a!1")?
+provide { std.tasks.PoolTasks } {
+    let query = model.encode(.Query, "café")?
+    let passage = model.encode(.Document, "A café nearby.")?
+}
 ```
 
 Reuse the model. The [loader](affinity/cpu.blood) verifies lengths, SHA-256
-and tensor inventory. It performs no I/O. Raw inputs must be ASCII and free
-of added tokens. Check `metadata().truncated` before using results. Budget
-for both files and working buffers. Start with short inputs. See the [CPU measurements](CLAIMS.md#observed--four-row-cpu-projection).
+and tensor inventory. It prepares text weights once. Supply `std.tasks.Tasks`
+at the caller and grant the executable `.Scheduler` for PoolTasks. Start
+with `BLOOD_THREADS=8` on a similar desktop. No I/O occurs in the library.
+[Tokenization](DESIGN.md#unicode-input) applies Unicode 9 NFC and rejects
+embedded markers. Rebuild disposable vectors for the new space ID. Check
+`metadata().truncated` before use. See [CPU measurements](CLAIMS.md#observed--prepared-parallel-cpu).
 
 ## Verify
 

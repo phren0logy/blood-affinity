@@ -10,7 +10,7 @@ priv fn checked_asset(path: str, size: u64, sha: str) -> Vec<u8> needs { std.sys
 }
 
 test "pinned CPU query and document smoke" {
-    provide { std.sys.Host } {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
         let revision = "7bba8e7cf2075dec747fa8557f41eb90e70361ed"
         let home = std.sys.Env.var("HOME") ?? ""
         assert !home.is_empty()
@@ -28,6 +28,8 @@ test "pinned CPU query and document smoke" {
         assert try { let _ = LateCpu.load([],dense.clone(),tokenizer)?; false } catch { AssetError.WrongBase => true, _ => ? }
         let base = std.sys.Fs.read("$root/model.safetensors")?
         let model = LateCpu.load(move base,move dense,tokenizer)?
+        assert model.stack.base.file.len() == 1017118720
+        assert model.stack.base.spans.len() == 1 && model.stack.layers.len() == 12
         assert try { let _ = model.encode(.Query,"a[D] b")?; false } catch { TokenError.SpecialToken => true, _ => ? }
         let reference = std.sys.Env.var("AFFINITY_REFERENCE") ?? ""
         let manifest = if reference.is_empty() { "" } else {
@@ -39,7 +41,7 @@ test "pinned CPU query and document smoke" {
         for role in [Role.Query,Role.Document] {
             let query = role is .Query
             let input = if query { "a!" } else { "a!1" }
-            let tokens = model.tokenizer.encode_ascii(role,input)?
+            let tokens = model.tokenizer.encode(role,input)?
             assert !tokens.truncated
             if query {
                 assert tokens.ids == [248077,64,0]

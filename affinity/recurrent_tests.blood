@@ -37,41 +37,45 @@ priv fn paired_heads() -> DeltaInput fails { MatrixError } {
 }
 
 test "projected gates produce independent causal head histories" {
-    let input = Matrix.from_vec(2,1,[1.0,1.0],8)?
-    let weights = paired_heads()?
-    // Q and K round to one. For head zero the second prediction is 25,
-    // followed by half of the residual 75. Head one overwrites its state.
-    let expected: Vec<f32> = [50.0,200.0,62.5,200.0]
-    assert recurrent(input,weights,48)?.values() == expected.view_of()
-    assert try { let _ = recurrent(input,weights,47)?; false } catch { MatrixError.OverBudget => true, _ => ? }
-    weights.bias = Matrix.from_vec(1,1,[0.0],4)?
-    assert try { let _ = recurrent(input,weights,48)?; false } catch { MatrixError.InvalidShape => true, _ => ? }
-    let other = paired_heads()?
-    other.convolution = identity_pair()?
-    assert try { let _ = recurrent(input,other,48)?; false } catch { MatrixError.InvalidShape => true, _ => ? }
+    provide { std.tasks.PoolTasks } {
+        let input = Matrix.from_vec(2,1,[1.0,1.0],8)?
+        let weights = paired_heads()?
+        // Q and K round to one. For head zero the second prediction is 25,
+        // followed by half of the residual 75. Head one overwrites its state.
+        let expected: Vec<f32> = [50.0,200.0,62.5,200.0]
+        assert recurrent(input,weights,48)?.values() == expected.view_of()
+        assert try { let _ = recurrent(input,weights,47)?; false } catch { MatrixError.OverBudget => true, _ => ? }
+        weights.bias = Matrix.from_vec(1,1,[0.0],4)?
+        assert try { let _ = recurrent(input,weights,48)?; false } catch { MatrixError.InvalidShape => true, _ => ? }
+        let other = paired_heads()?
+        other.convolution = identity_pair()?
+        assert try { let _ = recurrent(input,other,48)?; false } catch { MatrixError.InvalidShape => true, _ => ? }
+    }
 }
 
 test "delta output uses direct gain before signed SiLU and the shared residual MLP" {
-    let layer = DeltaLayer {
-        pre: Matrix.from_vec(1,1,[0.0],4)?,
-        input: paired_heads()?,
-        gain: Matrix.from_vec(1,1,[2.0],4)?,
-        z: Matrix.from_vec(2,1,[1.0,-1.0],8)?,
-        output: Matrix.from_vec(1,2,[1.0,-1.0],8)?,
-        mlp: Mlp {
-            post: Matrix.from_vec(1,1,[0.0],4)?,
-            gate: Matrix.from_vec(1,1,[0.0],4)?,
-            up: Matrix.from_vec(1,1,[1.0],4)?,
-            down: Matrix.from_vec(1,1,[1.0],4)?
+    provide { std.tasks.PoolTasks } {
+        let layer = DeltaLayer {
+            pre: Matrix.from_vec(1,1,[0.0],4)?,
+            input: paired_heads()?,
+            gain: Matrix.from_vec(1,1,[2.0],4)?,
+            z: Matrix.from_vec(2,1,[1.0,-1.0],8)?,
+            output: Matrix.from_vec(1,2,[1.0,-1.0],8)?,
+            mlp: Mlp {
+                post: Matrix.from_vec(1,1,[0.0],4)?,
+                gate: Matrix.from_vec(1,1,[0.0],4)?,
+                up: Matrix.from_vec(1,1,[1.0],4)?,
+                down: Matrix.from_vec(1,1,[1.0],4)?
+            }
         }
+        let x = Matrix.from_vec(2,1,[1.0,1.0],8)?
+        // Each positive scalar head normalizes to one within 1e-9.
+        // SiLU(z) - SiLU(-z) = z, so the residual is 1 + 2/sqrt(1+eps).
+        let expected: Vec<f64> = [2.99999900000075,2.99999900000075]
+        assert close_rows(apply_delta(layer,x,48)?, expected)
+        layer.gain = identity_pair()?
+        assert try { let _ = apply_delta(layer,x,48)?; false } catch { MatrixError.InvalidShape => true, _ => ? }
     }
-    let x = Matrix.from_vec(2,1,[1.0,1.0],8)?
-    // Each positive scalar head normalizes to one within 1e-9.
-    // SiLU(z) - SiLU(-z) = z, so the residual is 1 + 2/sqrt(1+eps).
-    let expected: Vec<f64> = [2.99999900000075,2.99999900000075]
-    assert close_rows(apply_delta(layer,x,48)?, expected)
-    layer.gain = identity_pair()?
-    assert try { let _ = apply_delta(layer,x,48)?; false } catch { MatrixError.InvalidShape => true, _ => ? }
 }
 
 test "two channel delta state agrees with independent f64 calculation across changing directions" {

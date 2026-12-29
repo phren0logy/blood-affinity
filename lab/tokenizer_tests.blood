@@ -19,29 +19,34 @@ test "pinned vocabulary smoke" {
             let limit: u64 = if role is .Query { 1024 } else { 4096 }
             let digits = ""
             for _ in 1..limit { digits.push("1") }
-            let exact = late.encode_ascii(role,digits)?
+            let exact = late.encode(role,digits)?
+            let accent = late.encode(role,"é${digits}")?
+            assert accent.truncated && accent.ids.len() == limit && accent.ids[1] == 933
+            assert accent.ids == late.encode(role,"é${digits}")?.ids
             assert !exact.truncated && exact.ids.len() == limit && exact.positions.len() == limit
             if role is .Document {
-                let masked = late.encode_ascii(role,"!${digits}")?
+                let masked = late.encode(role,"!${digits}")?
                 assert masked.truncated && masked.ids.len() == limit
                 assert masked.ids[1] == 0 && masked.positions.len() == limit - 1
                 assert masked.positions[1] == 2 && masked.positions[limit-2] == limit-1
             }
             digits.push("2")
-            let clipped = late.encode_ascii(role,digits)?
+            let clipped = late.encode(role,digits)?
             assert clipped.truncated && clipped.ids == exact.ids && clipped.positions == exact.positions
             digits.push("é")
-            assert (try late.encode_ascii(role,digits)) is .Err(.NonAscii)
+            assert late.encode(role,digits)?.ids == exact.ids
+            digits.push("[D] ")
+            assert (try late.encode(role,digits)) is .Err(.SpecialToken)
         }
-        let doc = late.encode_ascii(.Document, "a!1")?
+        let doc = late.encode(.Document, "a!1")?
         assert doc.ids == [248078,64,0,16]
         assert doc.positions == [0,1,3]
-        assert late.encode_ascii(.Query, "a!")?.ids == [248077,64,0]
-        assert late.encode_ascii(.Document, "a!")?.positions == [0,1]
-        assert late.encode_ascii(.Query, " a")?.ids == [248077,264]
-        assert late.encode_ascii(.Document, "a!!")?.ids == [248078,64,2834]
-        assert late.encode_ascii(.Document, "a !")?.ids == [248078,64,729]
-        assert (try late.encode_ascii(.Query, "a<think>")) is .Err(.SpecialToken)
+        assert late.encode(.Query, "a!")?.ids == [248077,64,0]
+        assert late.encode(.Document, "a!")?.positions == [0,1]
+        assert late.encode(.Query, " a")?.ids == [248077,264]
+        assert late.encode(.Document, "a!!")?.ids == [248078,64,2834]
+        assert late.encode(.Document, "a !")?.ids == [248078,64,729]
+        assert (try late.encode(.Query, "a<think>")) is .Err(.SpecialToken)
         let pieces: Vec<str> = ["a", "!", " a", "!!", " !", "é"]
         let query = late.encode_pieces(.Query, pieces)?
         assert query.ids == [248077,64,0,264,2834,729,933]

@@ -97,26 +97,6 @@ buffer into the embedding avoids another payload copy as token counts grow.
 The generic matrix accepts other widths for independent experiments.
 LateCpu fixes the configuration in code and checks three file identities.
 
-## Next thread
-
-1. **Local assets.** The opt-in CPU test checks full payloads, pinned
-   configuration hashes and tensor inventory. Keep weights outside the checkout.
-2. **Tokenizer.** Compare exact IDs, role prefixes, special tokens, truncation
-   and document punctuation masking against independent reference cases.
-   Include whitespace, composed Unicode and long inputs. Record the source
-   and revision for every reference fixture.
-3. **CPU reference.** Verify the selected model's layer order and dimensions.
-   Test attention, recurrent updates, projection and normalization separately
-   on small hand-computed examples. Compare intermediate outputs and final
-   vectors with independently published or user-supplied reference data.
-   Set absolute and relative tolerances per precision before comparing.
-   Record discrepancies and leave parity inconclusive if evidence is missing.
-4. **Integration.** Pin a tested revision in Avidity and compare rankings
-   against its synthetic MaxSim baseline and frozen lexical evaluation.
-   Avidity owns the proposed adoption gate of a ten percentage point gain
-   in top-five source recall on at least 50 held-out paraphrased questions.
-   Fibril separately verifies scope, revocation and lifecycle behavior.
-
 ## Performance and later experiments
 
 Keep a scalar CPU reference. Compare SIMD and parallel implementations on
@@ -159,7 +139,7 @@ Read dimensions and offsets directly from cursors, validate complete coverage
 in offset order and return borrowed raw byte slices by name. Require positive
 rank and axes, F32, F16 or BF16 and unique names. Reject extra fields except
 the optional string metadata map. The parser checks structure only. Numeric
-decoding and finite checks belong to the future tensor consumer.
+decoding and finite checks belong to the stack and token lookup.
 
 Pin Late 0.6B at `7bba8e7cf2075dec747fa8557f41eb90e70361ed`.
 The [text configuration](https://huggingface.co/perplexity-ai/pplx-embed-v2-late-0.6b/blob/7bba8e7cf2075dec747fa8557f41eb90e70361ed/config.json)
@@ -177,8 +157,8 @@ a ranked pair table. The parser drops the string vocabulary after loading.
 It does not authenticate the asset or interpret arbitrary tokenizer settings.
 The [synthetic caller](affinity/late_tests.blood) and
 [pinned probe](lab/tokenizer_tests.blood) both use encode_pieces. Supply
-one NFC-normalized regex match per piece, preserving spaces. General Unicode processing, NFC
-and recognition of embedded special tokens remain separate open work.
+one NFC-normalized regex match per piece, preserving spaces. Use Late.encode
+for raw text. It normalizes and checks embedded special tokens.
 The scalar merge loop rescans each piece and may take quadratic time.
 Use bounded experimental inputs.
 
@@ -211,44 +191,23 @@ excluding input storage, metadata, spare capacity and allocator overhead.
 This is a scalar reference for supplied matrices. It assumes no weight
 encoding and performs no model loading.
 
-## ASCII input and Unicode decision
+## Unicode input
 
-The pinned probe and synthetic tests now use both raw ASCII and caller-split
-pieces. Keep one merge implementation. Late.load compiles the exact isolated
-pattern from the pinned tokenizer once with Blood's first-party regex package
-and records added-token strings. Late.encode_ascii rejects non-ASCII and
-embedded added tokens across the entire input before clipping. It passes
-each matched slice directly to the same byte-pair step as encode_pieces.
-The latter requires trusted NFC-normalized, correctly split ordinary pieces.
-No implicit fallback. Avidity needs no change to its borrowed interface.
+[Late.encode](affinity/late.blood) rejects embedded added tokens before
+clipping. It checks non-ASCII input both before and after normalization so
+canonical substitutions cannot hide a marker. ASCII needs only one check.
+The scanner uses the pinned Blood regex package with Unicode 16 categories.
+The [normalizer](affinity/nfc.blood) uses Unicode 9 canonical mappings,
+stable ordering, full composition exclusions and algorithmic Hangul.
+Compatibility ligatures remain distinct. Both roles use the same new space
+`pplx-embed-v2-late-0.6b:7bba8e7cf2075dec747fa8557f41eb90e70361ed:affinity-bidir-nfc9-v2`.
+Regenerate disposable vectors together. Avidity must reject mixed spaces.
 
-Blood 0.0.26 [regex](https://github.com/anomalyco/blood/tree/v0.0.26/pkg/regex)
-uses Unicode 16.0 categories. The [standard text API](https://github.com/anomalyco/blood/blob/v0.0.26/std/unicode.blood)
-has no public general NFC operation. Domain-specific IDNA mappings would
-alter ordinary text. Prefer an upstream NFC primitive matching the reference
-Unicode version. See the version difference below.
-
-### Unicode 16 NFC experiment
-
-The pinned package catalog and a search for maintained Blood packages
-turned up no general NFC implementation. Blood has no central registry.
-The [opt-in Blood experiment](lab/nfc_tests.blood) uses Unicode 16.0
-to match the regex tables. It recursively decomposes canonical mappings,
-stably orders combining marks and recomposes unblocked pairs with full
-composition exclusions. Hangul uses [UAX 15](https://www.unicode.org/reports/tr15/)
-arithmetic. Insertion ordering can take quadratic time for long combining
-runs. Keep this implementation confined to short lab inputs. Both paths
-share the private scanner, special-token checks, merges and masks.
-
-In a disposable checkout place UnicodeData.txt, DerivedNormalizationProps.txt
-and NormalizationTest.txt from the [Unicode 16.0 directory](https://www.unicode.org/Public/16.0.0/ucd/)
-under `.affinity-lab/ucd16/` and the pinned tokenizer at
-`.affinity-lab/tokenizer.json`. Copy `lab/nfc_tests.blood` into `affinity/`
-and run `BLOOD_NO_VERDICT_CACHE=1 blood test -k 'Unicode 16 NFC' --dev --engine native --timeout 120`.
-Blood checks all four SHA-256 digests before parsing their respective files.
-No Unicode data ships here. Preserve the [Unicode License v3 notice](https://www.unicode.org/license.txt)
-if distributing data later. Confirm the reference runtime's Unicode version
-and compare its token IDs before adopting tables in the library.
+The [Blood generator](lab/nfc_generate.blood) pins UnicodeData.txt and
+DerivedNormalizationProps.txt from the [Unicode 9 UCD](https://www.unicode.org/Public/9.0.0/ucd/).
+Keep the [Unicode license](affinity/unicode9.LICENSE.txt) with the generated
+tables. Follow the generator and [conformance probe](lab/nfc_tests.blood)
+headers to replay. The caller needs no Unicode files or network access.
 
 ## Attention review
 
@@ -298,7 +257,9 @@ and against the seven inspected configuration files for the pinned revision.
 Allow memory for both files, hashing and concurrent buffers in addition to
 the 96 MiB per-operation limit for encode (4096 × 6144 F32 values).
 The short residual probe uses 32 MiB per operation. Neither limit bounds
-process memory. LateCpu holds both files and returns checked Embeddings.
+process memory. LateCpu decodes text layers once, keeps the token table
+and drops both complete files before returning. Preparation temporarily
+needs memory for both representations. The caller supplies std.tasks.Tasks.
 
 The untruncated query `a!` uses IDs [248077,64,0] and retains [0,1,2].
 Document `a!1` uses [248078,64,0,16] and retains [0,1,3]. The independent
@@ -352,7 +313,7 @@ feeds SwiGLU and the second residual. The existing project function handles
 final row selection and normalization. Keep all input rows until mixing ends.
 The byte limit applies per matrix operation, including attention scratch,
 and excludes other live matrices. The original two-row oracle uses zero rotary dimensions.
-The full hybrid stack remains open.
+The loaded stack alternates causal delta and bidirectional full layers.
 
 ## Token lookup review
 
@@ -361,7 +322,7 @@ a validated tensor table. Retain checked shape and dtype in each index entry
 so equal byte lengths cannot reinterpret an F16 table as F32. Borrow the
 payload and decode requested little-endian rows directly into one output
 matrix. Repeated IDs remain repeated. Look up every contextual token before
-applying the document mask. The input byte vector still owns the whole file.
+applying the document mask. Only the token table retains raw bytes.
 
 ## Text rotary encoding
 
@@ -397,8 +358,8 @@ log rate and log softplus before exponentiation to handle opposing extreme
 values. For arguments outside ±36 the softplus tails use their limiting
 forms. Each head starts from zero and runs the existing delta recurrence.
 The output norm applies direct gain and a SiLU gate before output projection.
-The residual stream uses offset gains. Keep both layer types private until
-the pinned loader and complete sequence of layers are exercised.
+The residual stream uses offset gains. Keep both layer types private because
+the caller consumes only complete embeddings.
 
 ## Synthetic depth check
 
@@ -419,9 +380,8 @@ final normalization can hide scale errors.
 ## Passage comparison
 
 The [optional lab](lab/passage_tests.blood) uses the same CPU model and
-comparator. The first two cases call the public encoder. The last one
-checks public rejection and feeds both accent spellings through the
-experimental NFC implementation, scanner and shared inference path.
+comparator. All three cases use the public encoder. Both accent spellings
+are checked against the same independently computed reference.
 
 | Input | Role | IDs | Retained positions |
 | --- | --- | --- | --- |
@@ -429,16 +389,15 @@ experimental NFC implementation, scanner and shared inference path.
 | red fox! | Document | 248078, 1114, 37550, 0 | 0, 1, 2 |
 | café 2. | Document | 248078, 895, 56868, 220, 17, 13 | 0, 1, 2, 3, 4 |
 
-To replay, prepare the [NFC inputs](#unicode-16-nfc-experiment) and
-[model cache](#pinned-cpu-replay) in a disposable checkout. Copy
-`lab/{model,nfc,passage}_tests.blood` into `affinity/`. Set
+To replay, prepare the [model cache](#pinned-cpu-replay) in a disposable
+checkout. Copy `lab/{model,passage}_tests.blood` into `affinity/`. Set
 `AFFINITY_PASSAGES` to the private directory containing the second frozen
 REFERENCE.md, q.bin, a.bin and b.bin. Run
 `BLOOD_NO_VERDICT_CACHE=1 blood test -k 'independent CPU passage' --engine native --dev --timeout 300`.
 
 The [Python Tokenizers 0.23.3 lock](https://github.com/huggingface/tokenizers/blob/v0.23.3/bindings/python/Cargo.lock#L1181-L1184)
 pins unicode-normalization-alignments 0.1.12. Its [tables](https://docs.rs/unicode-normalization-alignments/0.1.12/src/unicode_normalization_alignments/tables.rs.html#18)
-declare Unicode 9.0.0. Our lab uses Unicode 16.0. The checkpoint alone
+declare Unicode 9.0.0. Affinity uses that normalization version. The checkpoint alone
 does not identify an exact runtime build. [Added token extraction](https://github.com/huggingface/tokenizers/blob/v0.23.3/tokenizers/src/tokenizer/added_vocabulary.rs#L494-L515)
 handles unnormalized markers before normalizing remaining spans. Affinity
 rejects embedded markers. The [Sentence Transformers 6.0 mask](https://github.com/huggingface/sentence-transformers/blob/v6.0.0/sentence_transformers/multi_vector_encoder/modules/multi_vector_mask.py#L92-L152)
@@ -451,10 +410,10 @@ removed for documents. The prefix and composite punctuation tokens remain.
 [Avidity ba49a06](https://github.com/phren0logy/blood-avidity/blob/ba49a0683927d5c9e6aa9f878628477019a38299/lab/interop/joint/paraphrase_tests.blood).
 Use a disposable checkout with the private model cache. Copy the entry and
 [benchmark](lab/dense_bench.blood) into affinity/. Temporarily set
-`entry: "affinity.main"` and `caps: [.Env,.Fs,.Clock,.Stdio]` in the affinity
+`entry: "affinity.main"` and `caps: [.Env,.Fs,.Clock,.Stdio,.Scheduler]` in the affinity
 package. Build with `blood build affinity.main --opt 1 --symbols -o candidate`.
-Repeat with the same driver against d066906 for the baseline. Run the two
-binaries in baseline, candidate, candidate, baseline order. Compare the
+Use c40f436 with its corresponding entry as baseline. Set BLOOD_THREADS=8. Run the two
+binaries in candidate, baseline, baseline, candidate order. Compare the
 stdout SHA-256 over all 15 final row buffers. Timings go to stderr.
 Run `blood profile --bin ./candidate --runs 1 --warmup 0` for each binary
 and `blood bench -k dense --samples 5 --warmup-ms 150 --min-ms 120` for
@@ -463,13 +422,51 @@ each source. The benchmark uses the compiler's release settings.
 The first query follows file reads, hash checks, tokenizer setup and model
 loading. Repeat it three times, then retain all twelve document embeddings
 and encode B, C and E. These are process starts with uncontrolled filesystem
-cache state. They do not measure a cold disk or ranking. The final probe
-times a separate weight materialization and projection on seven input rows.
-It is a kernel sample, not a breakdown of all layer time.
+cache state. They do not measure a cold disk or ranking.
 
 For widths of at least 128, four tokens share a traversal of each dense
 weight row. Pack input features as four f64 lanes and broadcast each weight.
 Duplicate the last active row for unused lanes and write only active results.
-Each lane accumulates in original feature order. Scratch costs 32 bytes per
-feature. Use the scalar loop for one row, smaller widths or insufficient
+Each lane accumulates in original feature order. Split output rows into disjoint chunks of 128 via par_for_chunks_mut.
+Scratch costs 32 bytes per
+feature and 32 bytes per output channel. Use the scalar loop for one row, smaller widths or insufficient
 scratch space. The caller's output budget and the embedding space stay fixed.
+
+## Validation goals and remaining work
+
+- **Unicode.** Require the Unicode 9 conformance corpus, version-sensitive
+  cases and identical checked rows for both accent spellings. The scanner
+  still uses Blood's Unicode 16 categories. Compare category boundaries
+  with an upstream tokenizer before claiming arbitrary-text equivalence.
+- **CPU.** Target warm C inference under 100 ms on the measured desktop
+  with the same 15 embedding buffers and frozen numerical checks. The
+  caller owns the scheduler. Keep the eight-worker setting in the lab.
+  Retain eager preparation for reused models and measure the added startup
+  and temporary memory separately for short-lived callers.
+- **External parity.** Keep the held-out evaluation sealed. Obtain independently
+  generated F32 rows, intermediate states and exact masks for the two
+  [pinned cases](#pinned-cpu-replay), with runtime versions, backend,
+  asset hashes and precision recorded before comparison. No upstream
+  runtime ran here. The [Transformers 5.4 configuration decorator](https://github.com/huggingface/transformers/blob/v5.4.0/src/transformers/utils/generic.py#L838-L845)
+  passes the configured false causal flag, and [SDPA](https://github.com/huggingface/transformers/blob/v5.4.0/src/transformers/integrations/sdpa_attention.py#L59-L71)
+  honors it ahead of the module default. This supports bidirectional full
+  attention despite the earlier concern in the blind manifest. The
+  [ONNX comparison](https://huggingface.co/nicolasembleton/pplx-embed-v2-late-0.6b-ONNX)
+  and [MLX implementation](https://github.com/Obscyra-app/pplx-embed-mlx)
+  yielded no reusable F32 reference rows in this search.
+
+## Bounded 9B feasibility
+
+Blood 0.0.26 on the RTX 4090 host rejected NVPTX, SPIR-V and AMDGPU
+targets. Its gpu package has a simulator and no NVIDIA adapter. The
+installed driver (620.85.02) alone supplies neither a Blood compute kernel
+compiler nor a Blood device layer. Revisit when both are available.
+No SDK changes, 9B downloads, device execution or mixed-space trial.
+
+The [pinned 9B configuration](https://huggingface.co/perplexity-ai/pplx-embed-v2-late-9b/tree/e6f9fd05b69356dec68b9b15443d3e963f3d2c09)
+and the 0.6B layout imply 7,937,208,832 text and projection parameters.
+F32 at 29.6 GiB exceeds 24,564 MiB. Sixteen-bit storage at 14.8 GiB
+could fit before buffers. It needs separate accuracy thresholds and
+measurements. The loader also needs ranged access and support for
+16 query versus 32 value heads. First compare the [one-row projection](lab/gpu_tests.blood)
+at width 4096 against its CPU result with the existing F32 threshold.
