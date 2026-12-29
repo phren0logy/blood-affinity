@@ -285,6 +285,15 @@ for the final result, keeping instrumentation out of the library.
 
 ### Independent reference gap
 
+The [upstream replay](CLAIMS.md#sampled--upstream-f32-replay) now covers both
+frozen inputs. To replay it use the same disposable checkout and command
+as above, unset AFFINITY_REFERENCE and set AFFINITY_UPSTREAM to the
+private capture directory. Its 1,640-byte manifest.txt and ten .bin
+files are bound by the [test pin](affinity/capture_tests.blood). The
+manifest fixes model, runtime, layout, inputs, IDs, masks, positions,
+file order, shapes and SHA-256 digests. Both modes reject simultaneous
+selection. Keep the directory immutable during verification.
+
 The pinned [runtime requirements](https://huggingface.co/perplexity-ai/pplx-embed-v2-late-0.6b/blob/7bba8e7cf2075dec747fa8557f41eb90e70361ed/requirements.txt)
 specify Sentence Transformers 6.x and Transformers 5.4 or later within
 5.x. The 5.3.0 version recorded in the model config falls below this
@@ -479,11 +488,11 @@ The 4095 digits plus document marker fill the input without clipping.
   caller owns the scheduler. Keep the eight-worker setting in the lab.
   Retain eager preparation for reused models and measure the added startup
   and temporary memory separately for short-lived callers.
-- **External parity.** Keep the held-out evaluation sealed. Obtain independently
+- **External parity.** Keep the held-out evaluation sealed. Retain independently
   generated F32 rows, intermediate states and exact masks for the two
   [pinned cases](#pinned-cpu-replay), with runtime versions, backend,
-  asset hashes and precision recorded before comparison. No upstream
-  runtime ran here. The [Transformers 5.4 configuration decorator](https://github.com/huggingface/transformers/blob/v5.4.0/src/transformers/utils/generic.py#L838-L845)
+  asset hashes and precision recorded before comparison. The earlier
+  runtime inventory preceded the [upstream replay](CLAIMS.md#sampled--upstream-f32-replay). The [Transformers 5.4 configuration decorator](https://github.com/huggingface/transformers/blob/v5.4.0/src/transformers/utils/generic.py#L838-L845)
   passes the configured false causal flag, and [SDPA](https://github.com/huggingface/transformers/blob/v5.4.0/src/transformers/integrations/sdpa_attention.py#L59-L71)
   honors it ahead of the module default. This supports bidirectional full
   attention despite the earlier concern in the blind manifest. The

@@ -11,6 +11,10 @@ priv fn checked_asset(path: str, size: u64, sha: str) -> Vec<u8> needs { std.sys
 
 test "pinned CPU query and document smoke" {
     provide { std.sys.Host, std.tasks.PoolTasks } {
+        let upstream = std.sys.Env.var("AFFINITY_UPSTREAM") ?? ""
+        let reference = std.sys.Env.var("AFFINITY_REFERENCE") ?? ""
+        assert upstream.is_empty() || reference.is_empty()
+        let capture = read_capture(upstream)?
         let revision = "7bba8e7cf2075dec747fa8557f41eb90e70361ed"
         let home = std.sys.Env.var("HOME") ?? ""
         assert !home.is_empty()
@@ -31,7 +35,6 @@ test "pinned CPU query and document smoke" {
         assert model.stack.base.file.len() == 1017118720
         assert model.stack.base.spans.len() == 1 && model.stack.layers.len() == 12
         assert try { let _ = model.encode(.Query,"a[D] b")?; false } catch { TokenError.SpecialToken => true, _ => ? }
-        let reference = std.sys.Env.var("AFFINITY_REFERENCE") ?? ""
         let manifest = if reference.is_empty() { "" } else {
             let bytes = std.sys.Fs.read("$reference/REFERENCE.md")?
             assert std.text.to_hex(std.crypto.sha256(bytes).to_vec()) == "9d630a7bde3e08c3cb7862976ac8e5ad91d7ece1712b74c4187d19849e358dca"
@@ -56,17 +59,17 @@ test "pinned CPU query and document smoke" {
             assert !result.metadata().truncated
             assert (result.metadata().role is .Query) == query
             assert result.matrix().rows() == 3 && result.matrix().width() == 128
-            if !reference.is_empty() {
+            if !reference.is_empty() || !capture.is_empty() {
                 let tag = if query { "q" } else { "d" }
                 let hidden = token_rows(model.stack.base,tokens.ids,33554432)?
                 for i in 0..12 {
                     hidden = run_layer(model.stack,i,hidden,33554432)?
                     let depth = i + 1
                     if depth == 1 || depth == 2 || depth == 6 || depth == 12 {
-                        failures += compare_rows(manifest,reference,"$tag$depth",hidden,tokens.ids.len(),1024)?
+                        failures += compare_rows(capture,manifest,reference,"$tag$depth",hidden,tokens.ids.len(),1024)?
                     }
                 }
-                failures += compare_rows(manifest,reference,"${tag}final",result.matrix(),3,128)?
+                failures += compare_rows(capture,manifest,reference,"${tag}final",result.matrix(),3,128)?
             }
         }
         assert failures == 0
@@ -87,14 +90,18 @@ test "reference screening rejects nonfinite and handles signed thresholds" {
     assert outside_screen(1.0,std.f32.from_bits(0x7f800000).to_f64())
 }
 
-priv fn compare_rows(manifest: str, root: str, name: str, actual: Matrix, rows: u64, width: u64) -> u64 needs { std.sys.Fs, std.sys.Stdio, std.r#test.Asserts } fails { std.sys.IoError } {
+priv fn compare_rows(capture: Map<str,Vec<u8>>, manifest: str, root: str, name: str, actual: Matrix, rows: u64, width: u64) -> u64 needs { std.sys.Fs, std.sys.Stdio, std.r#test.Asserts } fails { std.sys.IoError } {
     assert actual.rows() == rows && actual.width() == width
-    let path = "$root/$name.bin"
-    assert std.sys.Fs.lstat(path)?.len == rows * width * 4
-    let data = std.sys.Fs.read(path)?
+    let data = if capture.is_empty() {
+        let path = "$root/$name.bin"
+        assert std.sys.Fs.lstat(path)?.len == rows * width * 4
+        let raw = std.sys.Fs.read(path)?
+        let sha = std.text.to_hex(std.crypto.sha256(raw).to_vec())
+        assert manifest.contains("\n$sha  $name.bin\n")
+        move raw
+    } else { capture.get_cloned(name) ?? { assert false; [] } }
     assert data.len() == rows * width * 4
     let digest = std.text.to_hex(std.crypto.sha256(data).to_vec())
-    assert manifest.contains("\n$digest  $name.bin\n")
     let values = actual.values()
     let bad: u64 = 0
     let peak: f64 = 0.0
@@ -107,4 +114,31 @@ priv fn compare_rows(manifest: str, root: str, name: str, actual: Matrix, rows: 
     }
     std.sys.Stdio.eprintln("$name sha256=$digest outside=$bad count=${values.len()} max_abs=$peak")
     bad
+}
+
+// Validate the entire pinned capture before the first numerical comparison.
+// Only fixed names below reach the filesystem. Retain the bytes we checked.
+priv fn read_capture(root: str) -> Map<str,Vec<u8>> needs { std.sys.Fs, std.r#test.Asserts } fails { std.sys.IoError, std.Malformed } {
+    let data: Map<str,Vec<u8>> = Map.new()
+    if root.is_empty() { return data }
+    let raw = checked_asset("$root/manifest.txt",1640,CAPTURE_SHA)?
+    let lines = std.text.from_utf8(raw)?.split("\n")
+    assert lines.len() == 24 && lines[23].is_empty()
+    for query in [true,false] {
+        let start: u64 = if query { 11 } else { 17 }
+        let tag = if query { "q" } else { "d" }
+        assert lines[start] == capture_case(query)
+        let suffixes = ["1","2","6","12","final"]
+        for i in 0..5 {
+            let name = "$tag${suffixes[i]}"
+            let path = "$root/$name.bin"
+            let rows: u64 = if query || i == 4 { 3 } else { 4 }
+            let width: u64 = if i == 4 { 128 } else { 1024 }
+            assert std.sys.Fs.lstat(path)?.len == rows*width*4
+            let bytes = std.sys.Fs.read(path)?
+            assert capture_record(lines[start+1+i],name,rows,width,bytes)
+            data.insert(name,move bytes)
+        }
+    }
+    data
 }

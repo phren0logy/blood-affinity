@@ -57,8 +57,8 @@ rejects the whole request on clipping. The caller sets the [task budget](CLAIMS.
 - The [CPU replay](DESIGN.md#pinned-cpu-replay) checks seven additional
   configuration files. With pinned weights and invented inputs, [independent
   Blood calculations](CLAIMS.md#observed--independent-passage-vectors)
-  agreed on tested passages. [Upstream tokenizer and runtime parity](DESIGN.md#validation-goals-and-remaining-work)
-  remain open.
+  agreed on tested passages. [Upstream F32 replay](CLAIMS.md#sampled--upstream-f32-replay)
+  passed two pinned inputs. Broader tokenizer coverage remains open.
 - Affinity supplies a [synthetic CPU projection](affinity/signed_projection_tests.blood)
   for Perfusion's separate WebGPU experiment. The [9B study](DESIGN.md#bounded-9b-feasibility)
   estimates memory and tests projection arithmetic. Affinity ships no GPU

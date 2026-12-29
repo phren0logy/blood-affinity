@@ -1010,7 +1010,7 @@ readback took 171.8 and 170.0 ms. These are host intervals on a shared
 desktop GPU, one process per condition. They do not measure independent
 batch outputs, end-to-end speedup or upstream model parity.
 
-## Open · Independent runtime capture
+## Historical · Independent runtime inventory
 
 On 2026-12-29 at ab7660f, the authorized local Affinity fixtures on
 beefmarchy contained the blind Blood comparison and its second passage
@@ -1020,7 +1020,8 @@ independent output manifest. No compatible installed runtime was found
 on PATH or in the standard system and user package locations checked.
 This inventory does not exclude other installations. The
 [upstream capture requirements](DESIGN.md#independent-reference-gap)
-and [frozen tensor shapes](DESIGN.md#pinned-cpu-replay) remain open.
+and [frozen tensor shapes](DESIGN.md#pinned-cpu-replay) were later checked
+in the [upstream replay](#sampled--upstream-f32-replay).
 
 ## Observed · RTX 4090 projection with real 0.6B activations
 
@@ -1248,11 +1249,11 @@ CPU comparison was faster at each length. Mac setup took 200 ms.
 These figures exclude the rest of the encoder and cannot predict its
 performance. Each host retained private logs and source hashes.
 
-The Mac lacked the pinned model files. Four native checks used the
+The first Mac trial lacked the pinned model files. Four native checks used the
 cached Affinity 7acff294 loader and a caller mirroring worker file
 reads. Missing files failed before loading. Wrong dense contents failed
 even at the expected length. WrongTokenizer and WrongBase remain
-untested there because dense validation comes first.
+untested in that trial because dense validation comes first.
 
 ### Strix encoder
 
@@ -1279,3 +1280,56 @@ The cause of the setup spread is unknown. Compare paired results within
 each process. The runs support reuse on this workload and give no
 cross-machine performance ranking. The private Strix evidence directory
 strix-real06b-20261229 retains source hashes, commands and both logs.
+
+### Mac encoder
+
+After authorization to cache the three pinned files, the M2 Max ran
+the same six invented requests against ab7660f with four Blood CPU
+workers and direct Metal. All 72 layer checks passed. The largest
+final error was below 3e-8. All 42 timed hybrid responses matched their
+first outputs exactly. Stale input, oversize input, a changed dense
+weight file, wrong tokenizer and wrong base were rejected.
+
+Seven alternating cycles took a median 1,969 ms CPU (1,942–1,998)
+and 1,172 ms hybrid (1,120–1,218). The hybrid ran 60 dense products.
+The device took 43 ms, reading and loading 3.15 s and pipeline, buffer
+and weight preparation 327 ms. Observed Metal allocation stayed at
+765 MB. Process peak RSS was 6.3 GB. The private affinity-metal-real
+lab retains sources and logs. This sample does not exercise Mac WebGPU.
+
+## Sampled · Upstream F32 replay
+
+On 2026-12-29 two isolated CPU runs of Sentence Transformers 6.3.0
+MultiVectorEncoder (Transformers 5.27.1, PyTorch 2.10.0+cpu, SDPA,
+tokenizers 0.23.3, four threads) produced an identical manifest at
+model revision 7bba8e7cf2075dec747fa8557f41eb90e70361ed.
+The independent generator used encode_query and encode_document on
+the two [frozen inputs](DESIGN.md#pinned-cpu-replay), with no custom
+model code or manual prompt. Hooks sampled decoder block outputs,
+the IDs and attention mask before MultiVectorMask and scoring positions
+after it. The public encoder supplied the normalized finals. The capture
+ran offline using the upstream PyTorch recurrent fallback. The external
+runtime was authorized solely for generating reference fixtures.
+
+Before comparing, we froze manifest SHA-256
+`5618cd4f3328f2e0b80c3e58818788ce3e510a42e85c3b03e77a3b574a53d1cf`.
+The [Blood importer](lab/model_tests.blood) checked the entire capture
+before numerical comparison. Blood 0.0.26 native dev over 8533539
+passed all 29,440 coordinates under the predeclared absolute plus
+relative screen. Peak absolute differences rounded up were
+
+| Output | Query | Document |
+| --- | ---: | ---: |
+| Layer 1 | 9.54e-7 | 1.91e-6 |
+| Layer 2 | 1.91e-6 | 7.63e-6 |
+| Layer 6 | 3.82e-6 | 4.77e-6 |
+| Layer 12 | 3.06e-5 | 3.06e-5 |
+| Normalized final | 6.71e-8 | 8.95e-8 |
+
+Replacing the retained document positions with [0,1,2] failed the
+manifest check. Substituting the query final for the document final
+failed the payload check. [Native controls](affinity/capture_tests.blood)
+also cover malformed lengths, altered bytes, nonfinite and non-unit rows.
+Avidity independently checked the pinned finals and reported MaxSim
+1.8445810323482053. No evaluation labels were used. These two inputs
+do not establish arbitrary Unicode equivalence or ranking quality.
