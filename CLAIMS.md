@@ -1042,8 +1042,28 @@ rows matched the CPU reference within 1e-5 for coordinates and squared
 norm error. The host rejected the whole matrix as non-unit and rejected
 the preceding valid readback as evidence for this case. Negating the
 original inputs then passed on the same buffers. This covers one exact
-zero input, leaving near-zero norms, cancellation and other devices open.
+zero input. The separate cancellation check follows.
 The library remains CPU-only.
+
+### Observed · Cancellation can pass the device length check
+
+On 2026-12-29 the [signed-v1 CPU test](affinity/signed_projection_tests.blood)
+over 3508149 (test blob `f0e7f3c3`) used nonzero middle-row entries
+1, 2⁻²⁶, −1 and −2⁻²⁶ at columns 0, 103, 206 and 309. All other entries
+in that row were zero. The four weight columns are identical by construction.
+The f64 accumulator can represent the intermediate sums exactly, so
+the whole request must fail with `ZeroProjection`. It did. Omitting the
+last term produced exactly the same normalized output as using column 0
+alone. Rejecting all small magnitudes would lose this valid case.
+
+In one bounded synthetic run on beefmarchy (Blood 0.0.26 #9278c48e O1,
+RTX 4090 Vulkan 9860, wgpu-native 29.0.1.1), the f32 result passed the
+1e-5 squared-norm screen. The middle row matched the normalized negative
+of weight column 0 within 1e-5 per coordinate, consistent with losing
+the small second term. Comparing against the CPU result rejected the
+matrix. Both neighbors matched, the previous readback failed the control
+and the next valid input passed. A unit-length check alone misses this
+case. Other reduction orders, inputs and devices remain unverified.
 
 ## Historical · Independent runtime inventory
 

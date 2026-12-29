@@ -1,11 +1,13 @@
 namespace affinity
 
 // signed-v1. Generate X and W separately in row-major order.
-priv fn signed_projection(zero_middle: bool) -> Embedding fails { MatrixError, EmbeddingError, ProjectionError } {
+priv fn signed_projection(middle: [f32]) -> Embedding fails { MatrixError, EmbeddingError, ProjectionError } {
     let x = Matrix.from_vec(3,4093,Vec.from_fn(3*4093) { i =>
         let r = i/4093
         let j = i%4093
-        if zero_middle && r == 1 { 0.0 } else { (((j*17+r*31+j*r*7+11)%101).to_f32()-50.0)/53.0 }
+        if r == 1 && !middle.is_empty() {
+            if j%103 == 0 && j/103 < middle.len() { middle[j/103] } else { 0.0 }
+        } else { (((j*17+r*31+j*r*7+11)%101).to_f32()-50.0)/53.0 }
     },49116)?
     let w = Matrix.from_vec(127,4093,Vec.from_fn(127*4093) { i =>
         let c = i/4093
@@ -53,9 +55,19 @@ priv fn signed_match(candidate: [f32], reference: [f32]) -> bool {
     true
 }
 
+test "signed projection rejects exact cancellation but keeps a small residual" {
+    // Weight columns repeat every 103. All four products fit exactly
+    // together in f64, while the second can disappear in f32.
+    let tiny: f32 = 1.0/67108864.0
+    assert try { let _ = signed_projection([0.0])?; false } catch { ProjectionError.ZeroProjection => true, _ => ? }
+    assert try { let _ = signed_projection([1.0,tiny,-1.0,-tiny])?; false } catch { ProjectionError.ZeroProjection => true, _ => ? }
+    let residual = signed_projection([1.0,tiny,-1.0])?
+    let unit = signed_projection([1.0])?
+    assert residual.matrix().values() == unit.matrix().values()
+}
+
 test "signed projection checks every normalized coordinate against ideal fractions" {
-    assert try { let _ = signed_projection(true)?; false } catch { ProjectionError.ZeroProjection => true, _ => ? }
-    let e = signed_projection(false)?
+    let e = signed_projection([])?
     assert e.matrix().rows() == 3 && e.matrix().width() == 127
     let out = e.matrix().values()
     for r in 0..3 {
