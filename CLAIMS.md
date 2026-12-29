@@ -992,9 +992,9 @@ and at the copy budget for 16, 17 and 32 channels per head. The 17-channel
 case stayed on the fallback. Rotating tiles failed the intended assertion.
 Keep the original kernel. No model or picker was timed.
 
-## Sampled · Perfusion projection and readback
+## Sampled · WebGPU projection and readback
 
-A disposable Perfusion a10837d build on the same host used Blood 0.0.26
+A disposable WebGPU build on the same host used Blood 0.0.26
 O1 and the RTX 4090 via Vulkan. [The signed control](affinity/signed_projection_tests.blood)
 and synthetic 1024-to-128 projections at 32, 256 and 4096 rows passed.
 The maximum coordinate error was below 2.21e-6 and squared-norm error
@@ -1026,7 +1026,7 @@ in the [upstream replay](#sampled--upstream-f32-replay).
 ## Observed · RTX 4090 projection with real 0.6B activations
 
 A disposable ab7660f checkout used Blood 0.0.26 O1, four workers on
-CPUs 4, 6, 8 and 10, nice 19 and the same Perfusion bindings on shared
+CPUs 4, 6, 8 and 10, nice 19 and the same WebGPU bindings on shared
 beefmarchy. One invented document of 128 digits and 16 commas yielded
 145 contextual positions including the marker. The probe used the
 [stack](affinity/stack.blood) through final RMS normalization, then
@@ -1057,8 +1057,8 @@ parity nor general latency. Probe code and logs remain local.
 
 ## Sampled · 9B-shaped projection on NVIDIA Vulkan
 
-The local Perfusion variant used ab7660f's [9B shape](lab/gpu_tests.blood)
-and the a10837d GPU bindings on beefmarchy with Blood 0.0.26 O1. The
+The local WebGPU probe used ab7660f's [9B shape](lab/gpu_tests.blood)
+and the same WebGPU bindings on beefmarchy with Blood 0.0.26 O1. The
 inputs and weights were invented. No 9B weights were loaded. Each
 4096-feature row projects to 128 channels. For zero-based row r, feature
 j and channel c, use signed numerators (17j + 31r + 7jr + 11) mod 8191
@@ -1098,7 +1098,7 @@ No throughput or memory fit for a complete 9B encoder follows.
 On 2026-12-29 a disposable Blood 0.0.26 O1 build of ab7660f on
 beefmarchy ran [layer 2](affinity/layer.blood) with pinned F32 weights.
 This build used the earlier two-power-preference selector. Only the
-separate Perfusion hardware check exercised adapter enumeration.
+separate WebGPU hardware check exercised adapter enumeration.
 The [CPU stack](affinity/stack.blood) supplied layer 1 outputs for two
 invented documents, `a!1` and three repetitions of `1234567890`.
 Every hybrid output and separate query/gate projection had to be finite
@@ -1482,7 +1482,7 @@ All 66,048 coordinates per stream passed. The largest hybrid error against
 upstream used 52.44% of the allowance rounded up. Peak final error against
 upstream was below 7.451e-8. The document manifest failed before inference.
 The [query replay instructions](DESIGN.md#replaying-the-9b-loader-probe)
-cover the CPU reference. The device harnesses remain private experiments.
+cover the CPU reference. The device harnesses are outside the public library.
 
 The RTX 4090, Radeon 8060S on Strix (WebGPU/Vulkan) and M2 Max (direct
 Metal) each passed all 32 layer comparisons, 32 repeats and 512 final

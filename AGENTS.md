@@ -33,9 +33,10 @@ the generated AGENTS.md with the local skill link and these conventions.
 ## Shared project guidance
 
 Before handoff or release, compare the [phren0logy Blood projects overview](docs/blood-ecosystem.md)
-with `blood-language-experiments/docs/blood-ecosystem.md` on `experiment/next`.
-Refresh the local copy verbatim, verify it matches and keep the README link.
-If the source is unavailable, record that gap. Keep project-specific notes
+with the copies in Marrow, Fibril, Avidity and Circulation. Coordinate changes
+with the public project owners, copy the agreed text verbatim across all five
+repositories, verify byte equality and keep the README link.
+Record unavailable or differing copies at handoff. Keep project-specific notes
 outside the shared document. Include this rule and the overview in new repos.
 Check that Git ignores build outputs and disposable data while tracking
 source, skill files and applicable dependency locks.

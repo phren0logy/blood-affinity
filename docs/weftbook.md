@@ -33,7 +33,7 @@ fails and leaves the original bytes unchanged.
   decision with a source. Exclude drafts, deprecated records and unknown
   statuses from current answers. Surface conflicting sources for review.
   Never settle conflicts by rank or recency.
-  Affinity and Perfusion do not interpret frontmatter or promote content.
+  Affinity does not interpret frontmatter or promote content.
 - A designated editor must preview the selection, retain the original,
   recheck the whole revision before guarded replacement, preserve all
   unrelated bytes and read back the saved bytes. On changed or ambiguous sources
@@ -83,8 +83,10 @@ a caller needs it.
 
 Before release, at shared milestones and before changing a context interface,
 compare this pin with Weftbook main for editing, folders, context, interchange
-and discovery. Check the applicable rules against `docs/weftbook.md` on
-`blood-language-experiments` branch `experiment/next` and actual callers.
+and discovery. Check the applicable rules against actual callers and the
+public peer projects’ Weftbook guidance. Coordinate shared wording with
+their owners. Compare [the overview](blood-ecosystem.md) across the five
+public projects and apply agreed updates verbatim.
 If a source is unavailable, record the gap and retain the reviewed pin.
 Update the pin, date, rules and affected tests together. Recheck package
 behavior after compiler upgrades, verify the [README](../README.md) and

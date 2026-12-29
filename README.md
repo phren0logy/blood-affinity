@@ -68,7 +68,7 @@ rejects the whole request on clipping. The caller sets the [task budget](CLAIMS.
   passed two pinned inputs. [Twelve Unicode examples](lab/tokenizer_tests.blood)
   also matched upstream content IDs for both roles.
 - Affinity supplies a [synthetic CPU projection](affinity/signed_projection_tests.blood)
-  for Perfusion's separate WebGPU experiment. The [9B study](DESIGN.md#bounded-9b-feasibility)
+  for a [WebGPU comparison](CLAIMS.md#sampled--webgpu-projection-and-readback). The [9B study](DESIGN.md#bounded-9b-feasibility)
   includes a [document](CLAIMS.md#sampled--9b-document-replay) and
   [four-row](CLAIMS.md#sampled--9b-query-replay) and
   [nine-row](CLAIMS.md#sampled--9b-tile-boundary) queries with streamed layers.

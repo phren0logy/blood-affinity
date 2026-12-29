@@ -85,8 +85,7 @@ product for each query row, including negative maxima.
 
 ### Design references
 
-The [inference trial](https://github.com/phren0logy/blood-language-experiments/blob/35bd6fb1749dd78eba8d8f3c74858fad2036f040/docs/inference.md)
-identifies Heddly as the application predecessor. Its
+The earlier Heddly application’s
 [Context provider](https://github.com/phren0logy/heddly/blob/cf0a18234c72e40829770033c46b265235dfc3d3/src/embed.rs)
 checks batch shape and normalizes one 1,024-component vector per input.
 Its [semantic tests](https://github.com/phren0logy/heddly/blob/cf0a18234c72e40829770033c46b265235dfc3d3/tests/semantic.rs)
@@ -520,7 +519,7 @@ targets. Its gpu package has a simulator and no NVIDIA adapter. The
 installed driver (620.85.02) alone supplies neither a Blood compute kernel
 compiler nor a Blood device layer. Revisit when both are available.
 That initial study used no SDK changes, 9B downloads, device execution or mixed-space trial.
-Perfusion now owns a separate native WebGPU experiment. Affinity supplies
+A separate probe tested native WebGPU execution. Affinity supplies
 CPU evidence without linking a device library or changing the encoder API.
 
 The [pinned 9B configuration](https://huggingface.co/perplexity-ai/pplx-embed-v2-late-9b/tree/e6f9fd05b69356dec68b9b15443d3e963f3d2c09)
