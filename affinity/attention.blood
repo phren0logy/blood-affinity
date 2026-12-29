@@ -94,14 +94,14 @@ priv fn attention_rows(q: Matrix, k: Matrix, v: Matrix, width: u64, first: u64, 
     let at: u64 = 0
     let scale = 1.0 / width.to_f64().sqrt()
     for i in first..first + output.len() / (v.width()*group) {
-        let row = q.values()[i*q.width()..(i+1)*q.width()]
+        let row = row_slice(q, i)
         for head in 0..(q.width() / width) {
             let start = head * width
             let query = row[start..start + width]
             let key_start = (head / group) * width
             let peak = std.f64.NEG_INFINITY
             for j in 0..k.rows() {
-                let key = k.values()[j*k.width()..(j+1)*k.width()]
+                let key = row_slice(k, j)
                 let score = dot_product(query, key[key_start..key_start + width]) * scale
                 peak = peak.max(score)
                 scores[j] = score
@@ -118,7 +118,7 @@ priv fn attention_rows(q: Matrix, k: Matrix, v: Matrix, width: u64, first: u64, 
             while c + 4 <= value_start + value_width {
                 let acc = std.simd.f64x4.splat(0.0)
                 for j in 0..v.rows() {
-                    let x = v.values()[j*v.width()..(j+1)*v.width()]
+                    let x = row_slice(v, j)
                     let lanes = std.simd.f64x4.from_array([x[c].to_f64(), x[c+1].to_f64(), x[c+2].to_f64(), x[c+3].to_f64()])
                     acc = acc.add(lanes.mul(std.simd.f64x4.splat(scores[j])))
                 }
@@ -130,7 +130,7 @@ priv fn attention_rows(q: Matrix, k: Matrix, v: Matrix, width: u64, first: u64, 
             }
             for channel in c..value_start + value_width {
                 let value: f64 = 0.0
-                for j in 0..v.rows() { value += scores[j] * v.values()[j*v.width()+channel].to_f64() }
+                for j in 0..v.rows() { value += scores[j] * row_slice(v, j)[channel].to_f64() }
                 output[at] = (value / sum).to_f32()
                 at += 1
             }

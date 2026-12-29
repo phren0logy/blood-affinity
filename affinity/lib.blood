@@ -70,6 +70,11 @@ pub fn Matrix.values(m: Matrix) -> [f32] { m.values.view_of() }
 /// The checked product and index bound guarantee both slice endpoints fit.
 pub fn Matrix.row(m: Matrix, index: u64) -> [f32] fails { MatrixError } {
     if index >= m.rows { fail .RowOutOfBounds }
+    row_slice(m, index)
+}
+
+// Internal loops with an index already bounded by rows() borrow directly.
+priv fn row_slice(m: Matrix, index: u64) -> [f32] {
     let start = index * m.width
     m.values.view_of()[start..start + m.width]
 }

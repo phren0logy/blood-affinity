@@ -4,6 +4,12 @@ Run `blood check` and `blood test` after edits (both auto-sync disk).
 
 ## Affinity workflow
 
+For each change and delegated task, first establish behavior with real callers,
+failure cases and integration checks. Then simplify using the pinned Blood
+idioms, existing types, packages and ownership. Reverify behavior before
+optimizing. Compare speed and resource use on matched workloads, preserve
+coverage and keep the simpler implementation when gains are small.
+
 Read the [pinned Blood skill](.agents/skills/blood/SKILL.md) and
 [design handoff](DESIGN.md). Keep the library in-process and CPU-first.
 Avidity owns ranking. Use invented data and disposable fixtures. Keep weights,
