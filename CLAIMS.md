@@ -963,3 +963,319 @@ versus 5.931 billion instructions, 92 allocations each, zero buffer
 copies and 12.6 versus 12.8 MiB peak RSS. Cumulative allocation bytes
 and capacity RSS were unmeasured. Fewer instructions on the short
 workload did not establish a repeatable capacity gain. Keep the original.
+
+## Sampled · Contiguous attention value tiles
+
+On shared beefmarchy (i7-13700K), a disposable ab7660f checkout used
+[the capacity entry](lab/attention_timing.blood) with Blood 0.0.26 O1,
+symbols, four workers on CPUs 4, 6, 8 and 10 and nice 19. Each timed call
+includes any packing and checks every output coordinate after the clock
+stops. The flat control indexed the existing values by row stride instead
+of slicing each row. The tiled variant used the same loop but copied
+16 adjacent channels per token into tile, token, channel order before
+dispatch, changing the stride from 512 floats to 16. Packing required
+a whole number of tiles per head and room after output and score scratch.
+
+| 4096 tokens | Original | Flat | Tiled |
+| --- | ---: | ---: | ---: |
+| Forward order, seconds | 4.332 | 4.944 | 4.240 |
+| Reverse order, seconds | 4.576 | 4.349 | 4.888 |
+| Separate capacity profile, peak RSS MiB | 82.3 | 82.6 | 90.7 |
+| Allocations | 26 | 26 | 27 |
+| L1 data misses, millions | 127.23 | 162.95 | 85.30 |
+
+The additional 8 MiB copy reduced observed L1 misses without a repeatable
+time advantage. The host was shared with other builds. One profile per
+binary cannot isolate stalls. Cumulative allocation bytes were unmeasured.
+On 67 irregular rows, native tests compared every bit immediately below
+and at the copy budget for 16, 17 and 32 channels per head. The 17-channel
+case stayed on the fallback. Rotating tiles failed the intended assertion.
+Keep the original kernel. No model or picker was timed.
+
+## Sampled · Perfusion projection and readback
+
+A disposable Perfusion a10837d build on the same host used Blood 0.0.26
+O1 and the RTX 4090 via Vulkan. [The signed control](affinity/signed_projection_tests.blood)
+and synthetic 1024-to-128 projections at 32, 256 and 4096 rows passed.
+The maximum coordinate error was below 2.21e-6 and squared-norm error
+below 3.12e-7 against 1e-5 limits. Removing normalization failed the
+parity check. Zero projected rows remain unverified on the device.
+
+At 4096 rows, empty then populated driver caches gave 164.6 and 105.7 ms
+of device setup plus 15.49 and 6.89 ms for first use through readback.
+Over nine interleaved rounds, median resident dispatch through readback
+took 3.285 and 3.120 ms. Including upload took 5.803 and 4.997 ms.
+Repeating the same resident input into one output 64 times with one
+readback took 171.8 and 170.0 ms. These are host intervals on a shared
+desktop GPU, one process per condition. They do not measure independent
+batch outputs, end-to-end speedup or upstream model parity.
+
+## Open · Independent runtime capture
+
+On 2026-12-29 at ab7660f, the authorized local Affinity fixtures on
+beefmarchy contained the blind Blood comparison and its second passage
+set. The causal variants and development replays share that implementation.
+The cached upstream source excerpts and pinned assets contain no
+independent output manifest. No compatible installed runtime was found
+on PATH or in the standard system and user package locations checked.
+This inventory does not exclude other installations. The
+[upstream capture requirements](DESIGN.md#independent-reference-gap)
+and [frozen tensor shapes](DESIGN.md#pinned-cpu-replay) remain open.
+
+## Observed · RTX 4090 projection with real 0.6B activations
+
+A disposable ab7660f checkout used Blood 0.0.26 O1, four workers on
+CPUs 4, 6, 8 and 10, nice 19 and the same Perfusion bindings on shared
+beefmarchy. One invented document of 128 digits and 16 commas yielded
+145 contextual positions including the marker. The probe used the
+[stack](affinity/stack.blood) through final RMS normalization, then
+selected the 129 retained positions and used the pinned 1_Dense weights.
+The [CPU projection](affinity/projection.blood) matched LateCpu.encode
+bit for bit. Against that CPU result, all 16,512 GPU coordinates were
+finite. Maximum absolute error was below 3.43e-7 and maximum squared-norm
+error below 1.98e-7, within the 1e-5 screens. Ignoring the mask and
+negating a weight channel each failed the coordinate check as intended.
+
+| Host wall time in ms | Empty driver cache | Populated driver cache |
+| --- | ---: | ---: |
+| Device setup, once | 138.6 | 106.7 |
+| First projection including pipeline and weight upload, once | 6.62 | 0.83 |
+| CPU project, median | 7.320 | 7.370 |
+| GPU gather, upload, dispatch, readback and checked embedding, median | 0.337 | 0.387 |
+| GPU resident dispatch and readback, median | 0.141 | 0.167 |
+
+Each column used one process and 21 fixed-order rounds with weights
+resident for medians. First CPU encodes took 1.990 and 1.783 seconds
+excluding asset reads and loading. The warm projection difference of
+about 7 ms leaves little room for a whole-encode gain on this example.
+No GPU encode was measured. A disposable four-worker CPU projection
+took 1.864 ms median in each process but differed from the scalar result
+by less than 2.99e-8. Keep the current implementation. The device shader
+lacks a zero-norm check. This experiment establishes neither upstream
+parity nor general latency. Probe code and logs remain local.
+
+## Sampled · 9B-shaped projection on NVIDIA Vulkan
+
+The local Perfusion variant used ab7660f's [9B shape](lab/gpu_tests.blood)
+and the a10837d GPU bindings on beefmarchy with Blood 0.0.26 O1. The
+inputs and weights were invented. No 9B weights were loaded. Each
+4096-feature row projects to 128 channels. For zero-based row r, feature
+j and channel c, use signed numerators (17j + 31r + 7jr + 11) mod 8191
+minus 4095 and (29j + 13c + 3jc + 5) mod 4093 minus 2046. Scale by
+1/4096 and 1/2048 respectively. Check normalized F32 outputs against
+exact integer dots normalized in F64 and a separate scalar F64 reference.
+
+At 4096 rows, sequential F32 accumulation exceeded the 1e-5 coordinate
+limit (2.30e-5). Groups of 32 still failed (1.048e-5). Sum 16 products at
+a time, then 16 partials per block, then the 16 blocks. This passed the
+same screen, including squared norms, sign, swapped-row and stale-input
+controls. Maximum coordinate errors were below 3.80e-7 and 6.20e-6 at
+129 and 4096 rows. These timings predate NVIDIA adapter enumeration.
+Only the RTX 4090 was tested here. The later selector replay has no
+retained 9B log. The separate compensated run logged the same maximum
+as groups of 32 for unknown reasons. Logs remain local. Retained Git
+blob IDs are 878f147d for projection.blood, 10656251 for cost.blood
+and aa85d6e6 for the later main.blood. The timed entry was overwritten.
+
+| Host wall time, ms | 129 rows | 4096 rows |
+| --- | ---: | ---: |
+| Scalar CPU, one sample | 35.82 | 1138.22 |
+| Device setup | 118.81 | 84.20 |
+| First use after setup | 2.01 | 27.45 |
+| Upload input through readback | 0.760 | 21.481 |
+| Resident dispatch through readback | 0.513 | 15.216 |
+| Copy and readback | 0.070 | 0.300 |
+| 64 repeated dispatches, one readback | 27.988 | 945.898 |
+
+One process per size after the parity run with the same shader cache.
+Last four rows are medians of nine interleaved rounds, weights resident.
+The batch overwrites one output. Host timings include synchronization.
+No throughput or memory fit for a complete 9B encoder follows.
+
+## Sampled · Hybrid 0.6B layer on RTX 4090
+
+On 2026-12-29 a disposable Blood 0.0.26 O1 build of ab7660f on
+beefmarchy ran [layer 2](affinity/layer.blood) with pinned F32 weights.
+This build used the earlier two-power-preference selector. Only the
+separate Perfusion hardware check exercised adapter enumeration.
+The [CPU stack](affinity/stack.blood) supplied layer 1 outputs for two
+invented documents, `a!1` and three repetitions of `1234567890`.
+Every hybrid output and separate query/gate projection had to be finite
+and within `1e-5 + 1e-4 * abs(cpu)` per coordinate. Replacing the first
+input row with the second and reusing that stale query input both failed
+the screen before timing. Peak layer errors were 5.73e-6 or less over
+4,096 values and 7.63e-6 or less over 31,744 values respectively.
+
+WebGPU over Vulkan ran seven dense products with F32 sums, 128 lanes
+per dot, resident weights and an upload and readback per product.
+Attention itself, RMS normalization, rotary transforms, gates, activation
+and residuals ran on CPU. The CPU reference used four workers and F64
+dot accumulation. Both paths used the same inputs, weights and host
+cores 4, 6, 8 and 10. Host wall times below are in milliseconds.
+
+| Stage | 4 rows | 31 rows |
+| --- | ---: | ---: |
+| Device setup | 130.967 | 117.162 |
+| Compile, allocate and enqueue weights | 42.628 | 14.516 |
+| First hybrid layer including pending work | 2.615 | 5.372 |
+| Warm CPU layer | 2.597 | 18.301 |
+| Warm hybrid layer | 0.653 | 3.913 |
+| Query/gate alone, CPU | 0.497 | 3.700 |
+| Query/gate alone, upload through readback | 0.092 | 0.361 |
+| Query/gate alone, resident input through readback | 0.068 | 0.371 |
+
+First three rows are single observations per process. Remaining rows are
+medians of 11 rounds with alternating CPU/hybrid and upload/resident order.
+Only the isolated 1024 to 4096 product reused its input on device. The
+31-row transfer timings overlap. Peak process RSS was about 4.38 GB in
+both runs. The shared desktop and shader cache were uncontrolled.
+No whole-encoder speedup, independent runtime parity or GPU attention
+result follows. Local logs and lab sources remain private. Git blob IDs
+are edfa1e9d for kernel.blood, bad66a24 for main.blood and 0ca94a11
+and 3d4a7735 for the short and longer trial entries.
+
+## Sampled · Hybrid 0.6B encoder on RTX 4090
+
+On 2026-12-29 a disposable ab7660f build on beefmarchy used Blood 0.0.26
+O1, four workers on cores 4, 6, 8 and 10, nice 19 and a 60-second deadline
+per process. Vulkan enumeration found one RTX 4090. Both invented inputs
+from the layer experiment ran from tokenization through checked projection.
+The [CPU encoder](affinity/cpu.blood) provided final vectors and the
+[CPU stack](affinity/stack.blood) supplied all 12 hidden states. Each
+finite coordinate had to satisfy the same absolute plus relative bound
+as the layer trial. Check retained positions and reject clipping, a
+replaced output row and stale query/gate input before warm measurements.
+
+* **42 products.** Offload the seven dense operations in each of six
+  full-attention layers. Both documents passed. For 4 and 31 input rows
+  respectively, warm CPU/hybrid medians were 41.54/31.97 and
+  337.25/278.22 ms. The longer sample ranges overlapped.
+* **78 products.** Also offload QKV, Z, output and three feed-forward
+  products in each recurrent layer. Four rows passed (49.96/19.54 ms).
+  At 31 rows a layer 12 coordinate reached 1.366 times its allowed
+  error. Final vectors still passed with maximum difference 1.87e-8
+  or less. Exit 9, no warm measurement for that input.
+* **60 products.** Keep the three recurrent attention projections on
+  CPU. Offload all feed-forward products plus the full-attention
+  projections. Both lengths passed for queries and documents, with
+  maximum final error below 3e-8. The short document retained three
+  positions and the short query four. Both longer cases retained 31.
+  Only documents were timed. Attention, recurrence, the two small gate
+  projections, nonlinear operations and final projection stayed on CPU.
+
+| 60 products, host ms | 4 input rows | 31 input rows |
+| --- | ---: | ---: |
+| Prepare pipelines, buffers and enqueue weights | 136.28 | 129.68 |
+| First hybrid encode including pending work | 37.46 | 218.21 |
+| Warm CPU median (range) | 57.92 (50.60–78.99) | 429.59 (403.70–522.91) |
+| Warm hybrid median (range) | 34.36 (28.03–38.21) | 271.21 (205.96–372.45) |
+
+The document process also spent 2.99 s reading and loading the model
+and 122 ms opening the GPU and checking transfer once. Peak process
+RSS was 4.38 GB. Each shape had separate buffers. Seven alternating
+pairs reused weights and transferred each product's input and output.
+Compare within pairs. Host load and cache state varied between processes.
+These observations support further worker trials. They establish neither
+upstream parity nor a bound for additional inputs or longer sequences.
+
+Local checksummed sources and logs are in the private stack-rtx lab.
+Git blobs for the trial entries in order are 8f6801d7, ef4fa06e,
+74011293 and 81af0ec5 (query). The recurrent variants use f3c98e6b
+and 49b5e6d3 respectively. The entry with enumeration is 3ff29679.
+
+## Sampled · Persistent GPU worker
+
+One disposable process reused a device, pipelines, weights and 31-row
+buffers. It dispatched only the active rows and read that prefix back.
+Requests were sequential, with no service listener, concurrent clients,
+ranking, storage or live inputs. The six lengths were 4, 31, 4, 17, 31
+and 4, including role markers for the encoder. The last request repeated
+the first. Equal lengths with different inputs had to produce distinguishable
+results. Seven warm cycles followed the correctness checks.
+
+### RTX encoder
+
+On 2026-12-29 the 60-product split above used the same pinned F32 assets,
+CPU core selection and compiler with a 120-second process deadline. The
+four-row queries used invented digits 314, 271 and 314. Documents used
+three repetitions of 1234567890, the 16 digits 2718281828459045 and
+three repetitions of 9876543210. One trace per request passed all 12
+hidden-state checks and the final-vector bound against the CPU reference.
+The largest final coordinate difference was below 3e-8. An oversized
+32-row document failed with InvalidShape. The first query still matched
+exactly afterward. All 42 warm hybrid results matched the original hybrid
+values exactly and all 42 CPU results passed comparison.
+
+The RTX 4090 used WebGPU over Vulkan. Read and load took 3.061 s, device
+and transfer check 141 ms and buffer and pipeline preparation 163 ms.
+Peak process RSS was 4.38 GB, including loading. With execution order
+alternating by cycle, six encodes took a median 1,178 ms on CPU
+(range 1,028–1,962) and 815 ms hybrid (585–1,041). Timers include
+tokenization through embedding, with result checks outside each interval.
+For the three short query slots the CPU medians were 47, 48 and 52 ms
+and hybrid medians were 49, 56 and 47 ms. The longer document requests
+accounted for the observed gain. No general routing threshold follows.
+
+Local worker-rtx evidence includes the private logs, hashes, replay notes
+and Blood summary. Encoder entry blob 49c62288, trial bafc12bf, recurrent
+helper 49b5e6d3 and kernel edfa1e9d. Blood 0.0.26 O1, Affinity ab7660f.
+The disposable build passed 96 native tests. This short sequence leaves
+long-run allocation, upstream parity and failure recovery beyond the
+tested bound open.
+
+### Synthetic projection on three machines
+
+A separate experiment projected 1024 inputs to 128 normalized outputs
+using the signed synthetic formula from the 9B-shaped trial. The six
+starting row offsets were 0, 4, 35, 39, 56 and 0. All three machines
+kept weights and buffers resident, rejected stale same-length outputs
+and reproduced the first output exactly. Maximum coordinate and squared
+norm errors stayed below 1e-5 against CPU references. Warm totals sum
+the six host intervals including input transfer, dispatch and readback.
+Checks ran between requests. These are short reuse trials with different
+kernels, drivers and host loads.
+
+| Host and path | Median ms per six | Maximum coordinate error, rounded up |
+| --- | ---: | ---: |
+| RTX 4090, WebGPU Vulkan | 0.780 | 1.20e-6 |
+| Radeon 8060S, WebGPU Vulkan | 3.06–3.11 over three runs | 1.20e-6 |
+| M2 Max, direct Metal | 4.36 | 1.20e-7 |
+
+The RTX build used the sequential shader (entry 0f700248, synthetic
+fixture dba3015f). Strix used a single-threaded scalar CPU comparison
+on a busy host. The Mac used grouped sums and its single-threaded SIMD
+CPU comparison was faster at each length. Mac setup took 200 ms.
+These figures exclude the rest of the encoder and cannot predict its
+performance. Each host retained private logs and source hashes.
+
+The Mac lacked the pinned model files. Four native checks used the
+cached Affinity 7acff294 loader and a caller mirroring worker file
+reads. Missing files failed before loading. Wrong dense contents failed
+even at the expected length. WrongTokenizer and WrongBase remain
+untested there because dense validation comes first.
+
+### Strix encoder
+
+The Radeon 8060S ran the same six-request sequence twice with the same
+ab7660f encoder tree, lock and byte-identical trial, recurrent helper and
+kernel files. The AMD entry selected Vulkan via wgpu-native 29.0.1.1
+and Mesa 26.3.1. Software rendering was rejected. Blood 0.0.26 O1 used
+four CPU threads. Each process completed within 120 seconds. Both passed
+72 layer checks, rejected the oversized request and stale results, and
+reproduced all 42 warm hybrid outputs exactly. Peak final error was
+below 3e-8. The host also passed 91 Affinity tests.
+
+| Host seconds | Process 1 | Process 2 |
+| --- | ---: | ---: |
+| Model read and load | 5.60 | 4.52 |
+| Device setup | 0.63 | 0.16 |
+| Prepare 60 pipelines and enqueue weights | 10.90 | 0.44 |
+| Median six requests on CPU | 5.949 | 4.153 |
+| Median six requests hybrid | 2.619 | 2.113 |
+
+Peak process memory reached 4.4 GB during loading. GPU memory was
+unmeasured. Load was 55–67 on 32 threads and the lab ran at low priority.
+The cause of the setup spread is unknown. Compare paired results within
+each process. The runs support reuse on this workload and give no
+cross-machine performance ranking. The private Strix evidence directory
+strix-real06b-20261229 retains source hashes, commands and both logs.

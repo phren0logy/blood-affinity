@@ -45,6 +45,20 @@ fails and leaves the original bytes unchanged.
   original revision before acceptance. Report partial or unknown outcomes
   and check receipts before retrying.
 
+## Recover from an encoding failure
+
+- On `WrongBase`, `WrongDense` or `WrongTokenizer`, check the local file
+  against the [loader pins](../affinity/cpu.blood). Retry with a complete
+  matching set. Never fetch or substitute a model automatically.
+- On `EmptyInput`, `SpecialToken` or clipping, leave the source untouched.
+  Ask for a valid, shorter selection or offer a separate lexical search
+  within the same scope. Clipping is a metadata flag, so check both roles
+  even when encoding succeeds.
+- Before scoring, pair a query with documents of equal width and identical
+  `space_id`. Discard stale vectors after a source, permission or space
+  change. Recheck access and revision before regenerating from the selected
+  text. Keep vectors local and out of replication.
+
 ## If a caller adds a note interface
 
 Keep authorization in the caller. Share named refusals across routes and

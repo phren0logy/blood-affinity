@@ -1,25 +1,32 @@
 # Affinity
 
-Affinity is an experimental in-process [Blood](https://github.com/anomalyco/blood)
-library for producing token embeddings. The first target is
-[Perplexity Late 0.6B](https://huggingface.co/perplexity-ai/pplx-embed-v2-late-0.6b)
-on CPU. [Avidity](https://github.com/phren0logy/blood-avidity) will use
-the vectors to rank passages.
+Affinity is an experimental [Blood](https://github.com/anomalyco/blood)
+library that turns a query or passage into normalized token vectors in
+process. Its CPU encoder targets [Perplexity Late 0.6B](https://huggingface.co/perplexity-ai/pplx-embed-v2-late-0.6b).
+You can use it without a search index.
 
-**Current scope** · Affinity validates finite row-major matrices and
-[role-specific token embeddings](DESIGN.md#embedding-contract-v1). It checks supplied
-[SafeTensors bytes](affinity/tensors.blood) and applies [Late byte-pair rules](affinity/late.blood)
-to Unicode text or caller-normalized, pre-split pieces. A [scalar kernel](affinity/projection.blood)
-projects and normalizes supplied hidden states. The [CPU stack](affinity/stack.blood)
-runs two- and twelve-layer synthetic fixtures. An [opt-in CPU test](lab/model_tests.blood)
-also matched independent Blood calculations on invented ASCII and Unicode inputs
-with pinned weights. External runtime parity remains open.
+In the [search workflow](docs/blood-ecosystem.md), Fibril supplies authorized
+passages and rechecks access and source revisions before display. Avidity
+retrieves lexical candidates and can rerank them with supplied vectors
+before pagination. Ordinary lexical search needs no model.
 
-See [How the phren0logy Blood projects fit together](docs/blood-ecosystem.md)
-for independent uses and planned integrations.
+## Try the embedding contract
 
-Follow the [Weftbook scope](docs/weftbook.md) when selecting inputs. Pass
-only authorized excerpts. Keep document paths and provenance with the caller.
+From the workspace root with Blood 0.0.26 and a compatible Clang driver, run
+
+```sh
+blood pkg fetch --frozen
+blood test -k 'axes-v1'
+```
+
+The [fixture](affinity/embedding_tests.blood) checks a query and three
+documents with invented two-component vectors. It preserves signed values,
+roles and gaps in token positions. See the [expected MaxSim scores](DESIGN.md#shared-synthetic-examples)
+for Avidity's side of the handoff. No weights or GPU are needed.
+
+For the full [verification workflow](workflow/main.blood), run
+`blood run workflow.main -- verify`. It checks the lock, checks both
+packages, runs uncached tests and lints the workspace.
 
 ## Opt-in CPU inference
 
@@ -28,8 +35,10 @@ set `caps: [.Scheduler]` on the `Dep` for Affinity. With only the executable
 grant, `blood check` rejects the external caller. Keep these grants in the
 optional inference worker. Supply `std.tasks.PoolTasks` around encoding.
 
-Read the [pinned assets](DESIGN.md#pinned-cpu-replay) locally. Pass the two
-SafeTensors files in base, dense order and borrow the tokenizer JSON bytes.
+The caller reads `model.safetensors`, `1_Dense/model.safetensors` and
+`tokenizer.json` locally. The [loader](affinity/cpu.blood) checks their sizes
+and SHA-256 digests before parsing. Move both weight buffers in base, dense
+order and borrow the tokenizer bytes. Reuse the loaded model.
 
 ```blood
 let model = affinity.LateCpu.load(move base, move dense, tokenizer)?
@@ -39,29 +48,28 @@ provide { std.tasks.PoolTasks } {
 }
 ```
 
-Reuse the model. The [loader](affinity/cpu.blood) verifies lengths, SHA-256
-and tensor inventory. It prepares text weights once. The caller controls
-the [task budget](CLAIMS.md#observed--native-worker-task-budget). Set
-`BLOOD_THREADS=4` in the child environment to match the full-document trial.
-No I/O occurs in the library.
-[Tokenization](DESIGN.md#unicode-input) applies Unicode 9 NFC and rejects
-embedded markers. Rebuild disposable vectors for the new space ID. Check
-`metadata().truncated` before use. See [CPU measurements](CLAIMS.md#observed--prepared-parallel-cpu).
+Pass only [selected text](docs/weftbook.md). Check both results for
+`metadata().truncated` before scoring. The [Fibril worker](https://github.com/phren0logy/blood-fibril/blob/0d8de63fd2d0fcbcaa41994810af4426c14b024e/lab/worker/main.blood)
+rejects the whole request on clipping. The caller sets the [task budget](CLAIMS.md#observed--native-worker-task-budget).
 
-## Verify
+## What the evidence covers
 
-Use Blood 0.0.26 and a compatible Clang driver. Run from the workspace root.
+- The [CPU replay](DESIGN.md#pinned-cpu-replay) checks seven additional
+  configuration files. With pinned weights and invented inputs, [independent
+  Blood calculations](CLAIMS.md#observed--independent-passage-vectors)
+  agreed on tested passages. [Upstream tokenizer and runtime parity](DESIGN.md#validation-goals-and-remaining-work)
+  remain open.
+- Affinity supplies a [synthetic CPU projection](affinity/signed_projection_tests.blood)
+  for Perfusion's separate WebGPU experiment. The [9B study](DESIGN.md#bounded-9b-feasibility)
+  estimates memory and tests projection arithmetic. Affinity ships no GPU
+  backend or 9B encoder.
+  The [hybrid layer trial](CLAIMS.md#sampled--hybrid-06b-layer-on-rtx-4090)
+  kept attention on CPU and ran seven dense operations on GPU.
+  The [persistent worker trial](CLAIMS.md#sampled--persistent-gpu-worker)
+  checks repeated queries and documents with changing lengths.
 
-```sh
-blood run workflow.main -- verify
-```
-
-This verifies the dependency lock, checks the workspace, runs uncached tests
-and lints both packages. No weights, model downloads or GPU are required.
-
-- [Design and implementation handoff](DESIGN.md)
-- [Claims and evidence](CLAIMS.md)
-- [Project instructions](AGENTS.md)
+See the [embedding contract](DESIGN.md#embedding-contract-v1),
+[claims and measurements](CLAIMS.md) and [project instructions](AGENTS.md).
 
 ## License
 

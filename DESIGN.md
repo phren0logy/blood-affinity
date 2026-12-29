@@ -285,6 +285,19 @@ for the final result, keeping instrumentation out of the library.
 
 ### Independent reference gap
 
+The pinned [runtime requirements](https://huggingface.co/perplexity-ai/pplx-embed-v2-late-0.6b/blob/7bba8e7cf2075dec747fa8557f41eb90e70361ed/requirements.txt)
+specify Sentence Transformers 6.x and Transformers 5.4 or later within
+5.x. The 5.3.0 version recorded in the model config falls below this
+minimum. A capture must identify the actual MultiVectorEncoder runtime,
+tensor backend, tokenizer and attention implementation. Use the query
+and document prompts exactly once. Both attention masks contain only
+ones. Drop position 2 only when selecting document rows for scoring.
+
+Freeze the upstream manifest and its digest independently before comparing
+any values. The [existing reader](lab/model_tests.blood) pins the blind
+Blood manifest. Its successful replay cannot authenticate an upstream
+capture. The second passage fixture reuses the same reference kernels.
+
 The [LiteRT conversion](https://huggingface.co/litert-community/pplx-embed-v2-late-0.6b)
 reports rounded scores. [Semantero](https://github.com/standard-model-lagrangian/Semantero/blob/e95cd0ded224cfc93dc2a09d0849d3f0b3384d0b/pplx/README.md)
 describes generating a reference locally. Neither supplied matching F32
@@ -597,3 +610,24 @@ same four separate physical cores. Pass `capacity` for one 4096-row call
 per binary. Run the short sizes without arguments under `blood profile`
 with one run and zero warmups. This control compares two generated loops.
 It cannot predict automatic inlining in a particular downstream binary.
+
+### Hybrid layer experiment
+
+The [RTX layer measurements](CLAIMS.md#sampled--hybrid-06b-layer-on-rtx-4090)
+cover seven dense operations in the first full-attention layer. CPU attention
+and seven host round trips remain in the measured path. Keep device setup
+out of the library. The [12-layer trial](CLAIMS.md#sampled--hybrid-06b-encoder-on-rtx-4090)
+supports testing repeated requests with the 60-product split. Keep the
+78-product case as a negative control. Checking only final vectors missed
+a layer 12 failure. Before proposing a worker, test changing lengths and
+unseen inputs with the same layer checks and account for setup and memory.
+
+### Persistent worker trial
+
+The [worker trial](CLAIMS.md#sampled--persistent-gpu-worker) keeps one
+31-row allocation per dense product. Check token count before dispatch,
+use the active length for input transfer, dispatch and readback, and
+return only checked embeddings. A short request can leave previous data
+outside its active range. This experiment assumes one trusted caller
+and does not establish isolation between users. The trial's row cap is
+local to the lab. Keep the public CPU encoder independent of GPU setup.
