@@ -217,7 +217,7 @@ updates. The [attention kernels](affinity/attention.blood) stay private until a
 model caller defines the layer boundary. They share widened dot products
 and logical payload checks with projection. One head takes unpadded rows.
 Full attention includes every key and reuses one softmax row per chunk.
-Four adjacent value channels share each token lookup in separate F64 lanes.
+Sixteen adjacent channels share each token lookup in four F64 vectors.
 Each lane sums in token order. Remaining channels use the scalar loop.
 The causal kernel starts at zero, decays state, predicts the current value,
 writes a gated residual along the key and reads with the scaled query.
@@ -507,7 +507,7 @@ puts full attention alone over the optional worker's time budget at the
 observed serial rate. Each of eight heads
 scores every token pair across 256 features and then reduces the same
 pairs across 256 value channels. The value loop revisits rows at a
-512-float stride for each four-channel group. Both scoring and value
+512-float stride for each 16-channel group. Both scoring and value
 reduction took substantial time at 512 rows, so split independent query
 rows across the caller's existing task pool. Below 64 rows, stay serial.
 Otherwise divide rows into at most eight contiguous chunks, limited by

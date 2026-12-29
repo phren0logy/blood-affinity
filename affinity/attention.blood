@@ -86,6 +86,10 @@ priv fn full_attention(q: Matrix, k: Matrix, v: Matrix, width: u64, limit: u64) 
     Matrix.from_vec(q.rows(), out_width, move output, limit)?
 }
 
+priv fn four_values(x: [f32], c: u64) -> simd<f64,4> {
+    std.simd.f64x4.from_array([x[c].to_f64(), x[c+1].to_f64(), x[c+2].to_f64(), x[c+3].to_f64()])
+}
+
 // Inputs have equal row counts and each destination spans whole query rows.
 priv fn attention_rows(q: Matrix, k: Matrix, v: Matrix, width: u64, first: u64, mut output: [f32]) {
     let group = q.width() / k.width()
@@ -115,18 +119,26 @@ priv fn attention_rows(q: Matrix, k: Matrix, v: Matrix, width: u64, first: u64, 
             let value_start = (head / group) * value_width
             // Adjacent channels share each row lookup. Each lane still visits tokens in order.
             let c = value_start
-            while c + 4 <= value_start + value_width {
-                let acc = std.simd.f64x4.splat(0.0)
+            while c + 16 <= value_start + value_width {
+                let sum0 = std.simd.f64x4.splat(0.0)
+                let sum1 = sum0
+                let sum2 = sum0
+                let sum3 = sum0
                 for j in 0..v.rows() {
                     let x = row_slice(v, j)
-                    let lanes = std.simd.f64x4.from_array([x[c].to_f64(), x[c+1].to_f64(), x[c+2].to_f64(), x[c+3].to_f64()])
-                    acc = acc.add(lanes.mul(std.simd.f64x4.splat(scores[j])))
+                    let weight = std.simd.f64x4.splat(scores[j])
+                    sum0 = sum0.add(four_values(x,c).mul(weight))
+                    sum1 = sum1.add(four_values(x,c+4).mul(weight))
+                    sum2 = sum2.add(four_values(x,c+8).mul(weight))
+                    sum3 = sum3.add(four_values(x,c+12).mul(weight))
                 }
-                for lane in acc.to_array() {
-                    output[at] = (lane / sum).to_f32()
-                    at += 1
+                for block in [sum0,sum1,sum2,sum3] {
+                    for lane in block.to_array() {
+                        output[at] = (lane / sum).to_f32()
+                        at += 1
+                    }
                 }
-                c += 4
+                c += 16
             }
             for channel in c..value_start + value_width {
                 let value: f64 = 0.0

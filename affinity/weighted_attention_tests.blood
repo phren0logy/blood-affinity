@@ -39,17 +39,19 @@ test "three tokens mix three value channels per head with weights one two four" 
     }
 }
 
-test "four weighted lanes and a scalar tail agree with one channel at a time" {
+test "weighted channel blocks and scalar tails agree with one channel at a time" {
     provide { std.tasks.PoolTasks } {
         let q = Matrix.from_vec(7,1,[-1.0,2.0,0.25,-3.0,0.0,1.0,0.5],28)?
         let k = Matrix.from_vec(7,1,[0.5,0.0,-1.0,2.0,1.0,-0.25,1.5],28)?
-        let v = Matrix.from_vec(7,5,Vec.from_fn(35) { i => (i*17%31).to_f32()/7.0 - 2.0 },140)?
-        let mixed = full_attention(q,k,v,1,196)?
-        for c in 0..5 {
-            let column = Matrix.from_vec(7,1,Vec.from_fn(7) { i => v.values()[i*5+c] },28)?
-            let scalar = full_attention(q,k,column,1,84)?
-            for i in 0..7 {
-                assert mixed.values()[i*5+c].to_bits() == scalar.values()[i].to_bits()
+        for width in [5u64,15,16,17,33] {
+            let v = Matrix.from_vec(7,width,Vec.from_fn(7*width) { i => (i*17%31).to_f32()/7.0 - 2.0 },28*width)?
+            let mixed = full_attention(q,k,v,1,28*width+56)?
+            for c in 0..width {
+                let column = Matrix.from_vec(7,1,Vec.from_fn(7) { i => v.values()[i*width+c] },28)?
+                let scalar = full_attention(q,k,column,1,84)?
+                for i in 0..7 {
+                    assert mixed.values()[i*width+c].to_bits() == scalar.values()[i].to_bits()
+                }
             }
         }
     }

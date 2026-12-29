@@ -780,3 +780,38 @@ The [project rules](docs/weftbook.md) assign provenance, selection and
 revision checking to callers. The library exposes no document operations,
 CLI for encoding, first-party agent skill or MCP server. These tests cannot
 establish the caller's permission checks or remote delivery.
+
+## Observed · Sixteen adjacent value channels
+
+Fibril reported that the 180-second worker deadline expired during the
+second document, before ranking. Its query completed at 23.602 s and
+document one at 138.479 s. The earlier serial breakdown at 512 positions
+and parallel 4096-position sample identify full attention as a substantial
+cost. Neither is a phase trace of the timed-out document.
+
+[Value reduction](affinity/attention.blood) blob `472a110c` visits each
+token once per 16 channels using four independent F64 vectors. It preserves
+token order, score storage and output allocation. The private model shape
+has 256 channels per head. Shorter residual groups use the scalar loop.
+[Width controls](affinity/weighted_attention_tests.blood) compare each
+channel bitwise against scalar attention at widths 5, 15, 16, 17 and 33.
+[Parallel checks](affinity/parallel_attention_tests.blood) exercise both
+5 and 17 channels per head with nonuniform weights, uneven chunks and
+tight budgets. A disposable candidate repeating channels 8–11 in place
+of 12–15 failed the scalar comparison.
+
+Blood 0.0.26, O1, four workers, nice 19 on the shared i7-13700K.
+One [capacity call](lab/attention_timing.blood) per build, baseline 67ceaa1
+first, 30-second cap each, no Blood builds or seat processes detected
+at either launch. All 4096 × 2048 F32 values passed the analytic check.
+Elapsed time was 8.869 s versus 7.835 s. Six identical calls would cost
+53.214 s versus 47.010 s. This projection excludes all other model and
+worker work. No full model or deadline trial was repeated.
+
+Two default-size runs per build showed mixed results at 512 rows
+(113.6–115.3 ms versus 114.5–118.1 ms). One separate Blood profile per
+build over 64 through 512 rows counted 14.932 versus 11.946 billion
+instructions, 60 allocations each and peak process RSS 11.6 versus
+12.1 MiB. No cumulative bytes or retained model data were measured.
+The capacity gain justified the extra accumulators. No general speedup
+or successful two-document deadline is claimed.
