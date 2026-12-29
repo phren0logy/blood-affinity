@@ -499,5 +499,9 @@ scalars normalized to themselves. Regeneration from both pinned UCD files
 reproduced the tables byte for byte. [Unit tests](affinity/nfc_tests.blood)
 include two inputs whose newer Unicode results differ. The pinned tokenizer
 produced identical IDs and retained positions for both spellings of é!1 in
-each role. This establishes conformance on the corpus. Upstream tokenizer
+each role. With the same vocabulary, the [public tokenizer probe](lab/tokenizer_tests.blood)
+(`5ecb06e1`) matched the Unicode 9 single-piece IDs and positions for
+U+11935 U+11930 and q U+0301 U+08D3 in both roles. It distinguished the
+newer composition and reordering by ID. This establishes conformance on
+the corpus. Upstream tokenizer
 execution and regex category parity remain open.
