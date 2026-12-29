@@ -542,3 +542,22 @@ Avidity rejected the old space even with a result limit of one. Synthetic
 cases distinguished Unicode 9 and 13. The external caller required scheduler
 grants on both its executable and its Affinity dependency. These checks
 cover interoperability. They leave upstream numerical parity open.
+
+## Observed · Maximum document projection
+
+The [encode budget](affinity/cpu.blood) (`27d81420`) must fit both the
+largest output and [packed scratch](affinity/layer.blood) (`6f9fe4c9`).
+The [boundary and cancellation tests](affinity/layer_tests.blood) check
+exact fit, one byte less and left-to-right accumulation around 2^60.
+Restoring the old limit failed the fit assertion. Reversing packed feature
+order failed the cancellation assertion. Both controls ran natively.
+
+The [synthetic probe](lab/capacity.blood) (`f06e0e54`) on the same shared
+i7-13700K, Blood 0.0.26 (#9278c48e), O1 and eight workers measured one
+1024-to-6144 projection per shape. At 4087 rows, changing only the budget
+from 96 MiB to 96 MiB plus 224 KiB reduced elapsed time from 12,928 ms
+to 647 ms. The new path took 645 ms at 4086 rows and 617 ms at 4096.
+Every output equaled the F32 conversion of the exact integer product
+of one-based row, one-based channel and 1024. Setup and validation are
+excluded. These single observations cover one projection. Full document
+latency, peak RSS and numerical parity at capacity remain unmeasured.

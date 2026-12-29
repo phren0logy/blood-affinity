@@ -37,6 +37,11 @@ priv fn packed_dot(packed: [simd<f64,4>], weights: [f32]) -> simd<f64,4> {
     sum
 }
 
+// The output count has already passed check_buffers. Only scratch is optional.
+priv fn can_pack(width: u64, channels: u64, count: u64, limit: u64) -> bool {
+    width >= 128 && width + channels <= (limit - count * 4) / 32
+}
+
 priv fn dense(input: Matrix, weights: Matrix, limit: u64) -> Matrix needs { std.tasks.Tasks } fails { MatrixError } {
     if weights.width() != input.width() { fail .InvalidShape }
     let count = element_count(input.rows(), weights.rows()) ?? { fail .ByteOverflow }
@@ -44,8 +49,7 @@ priv fn dense(input: Matrix, weights: Matrix, limit: u64) -> Matrix needs { std.
     let values: Vec<f32> = Vec.filled(count,0.0)
     let i: u64 = 0
     // Four independent rows share each weight, preserving left-to-right f64 sums.
-    // If one packed column per input feature would exceed the budget, stay scalar.
-    let pack = input.width() >= 128 && input.width() + weights.rows() <= (limit - count * 4) / 32
+    let pack = can_pack(input.width(), weights.rows(), count, limit)
     while pack && input.rows() - i >= 2 {
         let block = std.num.min(4,input.rows() - i)
         let a = input.row(i)?

@@ -255,7 +255,10 @@ with their original relative paths. The test reads local files only. It
 checks lengths and SHA-256 against LFS records for weights and tokenizer
 and against the seven inspected configuration files for the pinned revision.
 Allow memory for both files, hashing and concurrent buffers in addition to
-the 96 MiB per-operation limit for encode (4096 × 6144 F32 values).
+the 100,892,672-byte per-operation limit for encode. The largest QKV
+projection needs 96 MiB for 4096 × 6144 F32 outputs and 224 KiB for
+four F64 lanes across 1024 inputs and 6144 sums. The separate weight
+loader retains its 96 MiB per-matrix limit.
 The short residual probe uses 32 MiB per operation. Neither limit bounds
 process memory. LateCpu decodes text layers once, keeps the token table
 and drops both complete files before returning. Preparation temporarily
@@ -436,6 +439,10 @@ Each lane accumulates in original feature order. Split output rows into disjoint
 Scratch costs 32 bytes per
 feature and 32 bytes per output channel. Use the scalar loop for one row, smaller widths or insufficient
 scratch space. The caller's output budget and the embedding space stay fixed.
+
+To check the packing boundary, use [the capacity probe](lab/capacity.blood)
+in place of the timing entry with the same build settings. It exercises
+one projection at 4086, 4087 and 4096 rows without loading any model.
 
 ## Validation goals and remaining work
 

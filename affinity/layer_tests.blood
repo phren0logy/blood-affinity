@@ -178,3 +178,27 @@ test "parallel projection preserves order across partial output chunks" {
     let actual = provide { std.tasks.PoolTasks } { dense(x,w,65536)? }
     assert actual.values() == expected.values()
 }
+
+test "maximum document QKV fits packed scratch exactly" {
+    let count: u64 = 4096 * 6144
+    assert can_pack(1024,6144,count,ENCODE_BYTES)
+    assert !can_pack(1024,6144,count,ENCODE_BYTES-1)
+}
+
+test "dense keeps left to right cancellation in full and partial lanes" {
+    provide { std.tasks.PoolTasks } {
+        // At 2^60 the first unit is rounded away. Only the final unit survives.
+        let weights: Vec<f32> = Vec.filled(128,0.0)
+        weights[0] = 1152921504606846976.0
+        weights[1] = 1.0
+        weights[2] = -1152921504606846976.0
+        weights[3] = 1.0
+        let w = Matrix.from_vec(1,128,move weights,512)?
+        for rows in 1..6 {
+            let x = Matrix.from_vec(rows,128,Vec.from_fn(rows*128) { i => (i/128+1).to_f32() },2560)?
+            let expected: Vec<f32> = Vec.from_fn(rows) { i => (i+1).to_f32() }
+            assert dense(x,w,rows*4+4128)?.values() == expected.view_of()
+            assert dense(x,w,rows*4)?.values() == expected.view_of()
+        }
+    }
+}

@@ -1,5 +1,8 @@
 namespace affinity
 
+// 4096 × 6144 F32 outputs plus four F64 lanes for 1024 inputs and 6144 sums.
+priv const ENCODE_BYTES: u64 = 100892672
+
 /// Explicit local Late 0.6B model. Reuse one instance across both roles.
 pub struct LateCpu {
     priv stack: Stack
@@ -29,6 +32,5 @@ pub fn LateCpu.encode(model: LateCpu, role: Role, text: str) -> Embedding needs 
         model_revision: "7bba8e7cf2075dec747fa8557f41eb90e70361ed",
         space_id: "pplx-embed-v2-late-0.6b:7bba8e7cf2075dec747fa8557f41eb90e70361ed:affinity-bidir-nfc9-v2"
     }
-    // The largest packed output is 4096 document tokens by 6144 f32 values.
-    run_stack(model.stack,tokens.ids,move info,100663296)?
+    run_stack(model.stack,tokens.ids,move info,ENCODE_BYTES)?
 }
