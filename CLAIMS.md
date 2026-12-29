@@ -531,3 +531,14 @@ time and slightly higher peak memory buy lower warm latency and lower
 post-load RSS. A single startup comparison cannot establish a general
 startup advantage. The current scalar branch covers shapes and budgets
 that cannot use the packed kernel. The historical loader stays in Git.
+
+## Observed · NFC consumer integration
+
+[Avidity's joint lab](https://github.com/phren0logy/blood-avidity/tree/9503b033bee8bcba5453bbfba3ad034f15d3d3f3/lab/interop)
+reported a fresh frozen build with Avidity library `425325b` and Affinity
+`f964c39`. With the pinned CPU model, both roles returned identical rows
+and positions for composed and decomposed café. Embedded markers failed.
+Avidity rejected the old space even with a result limit of one. Synthetic
+cases distinguished Unicode 9 and 13. The external caller required scheduler
+grants on both its executable and its Affinity dependency. These checks
+cover interoperability. They leave upstream numerical parity open.
