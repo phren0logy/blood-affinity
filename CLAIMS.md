@@ -999,7 +999,7 @@ O1 and the RTX 4090 via Vulkan. [The signed control](affinity/signed_projection_
 and synthetic 1024-to-128 projections at 32, 256 and 4096 rows passed.
 The maximum coordinate error was below 2.21e-6 and squared-norm error
 below 3.12e-7 against 1e-5 limits. Removing normalization failed the
-parity check. Zero projected rows remain unverified on the device.
+parity check. The later zero-row check below used a separate build.
 
 At 4096 rows, empty then populated driver caches gave 164.6 and 105.7 ms
 of device setup plus 15.49 and 6.89 ms for first use through readback.
@@ -1009,6 +1009,23 @@ Repeating the same resident input into one output 64 times with one
 readback took 171.8 and 170.0 ms. These are host intervals on a shared
 desktop GPU, one process per condition. They do not measure independent
 batch outputs, end-to-end speedup or upstream model parity.
+
+### Observed · Zero projected row
+
+On 2026-12-29 on beefmarchy, the [signed CPU test](affinity/signed_projection_tests.blood)
+over 631fddf (test blob `ad491a0d`) required `ZeroProjection` for the
+whole request when the middle of three 4,093-component inputs was zero.
+The original signed-v1 input still passed the pinned digest check.
+
+One isolated Blood 0.0.26 (#9278c48e) O1 WebGPU run on the RTX 4090
+(Vulkan, device 9860, wgpu-native 29.0.1.1) reused the signed-v1 buffers.
+The device wrote 127 exact zeros for that middle row. Both neighboring
+rows matched the CPU reference within 1e-5 for coordinates and squared
+norm error. The host rejected the whole matrix as non-unit and rejected
+the preceding valid readback as evidence for this case. Negating the
+original inputs then passed on the same buffers. This covers one exact
+zero input, leaving near-zero norms, cancellation and other devices open.
+The library remains CPU-only.
 
 ## Historical · Independent runtime inventory
 
