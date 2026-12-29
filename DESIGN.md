@@ -21,10 +21,10 @@ search works without a model or an Affinity dependency.
 
 - [x] Exercise [joint query and passage scoring](lab/PAIR.md) with invented
   weights, hand-derived scores, clipping and refusal tests.
-- [ ] Implement a trained cross-encoder reranker. Affinity will score each supplied
-  query–passage pair with a pinned model. Verify token boundaries, clipping,
-  refusal and agreement with independent scores on invented pairs. Avidity
-  owns candidate selection and ordering. Compare relevance, latency and
+- [x] Implement [trained MiniLM scoring](lab/PAIR.md) for supplied ASCII
+  query–passage pairs. Verify token boundaries, clipping, refusal and
+  agreement with independent logits on invented pairs.
+- [ ] Avidity owns candidate selection and ordering. Compare relevance, latency and
   memory against its existing MaxSim reranker before enabling this path.
 - [ ] Evaluate score fusion in Avidity separately. Keep lexical search
   available without any model.
@@ -144,7 +144,8 @@ another format. The standard little-endian reader and strict JSON cursor
 suffice for this [SafeTensors subset](https://github.com/huggingface/safetensors#format).
 Read dimensions and offsets directly from cursors, validate complete coverage
 in offset order and return borrowed raw byte slices by name. Require positive
-rank and axes, F32, F16 or BF16 and unique names. Reject extra fields except
+rank and axes, F32, F16, BF16 or I64 and unique names. MiniLM checks
+the 512 I64 position indices separately from its F32 weights. Reject extra fields except
 the optional string metadata map. The parser checks structure only. Numeric
 decoding and finite checks belong to the stack and token lookup.
 

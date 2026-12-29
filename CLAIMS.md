@@ -1536,8 +1536,35 @@ The opt-in [pair-xy-v1 lab](lab/PAIR.md) over b76ebc3 uses invented
 weights and one bidirectional attention head. Blood 0.0.26 native passed
 [four tests](lab/pair_tests.blood) for analytical scores within 1e-7,
 role-sensitive pooling, clipping and rejection including invalid bytes
-past the cutoff. The VM refused native task effects. A trained checkpoint,
-independent production scores and retrieval evaluation remain open.
+past the cutoff. The VM refused native task effects. The [trained
+scorer](#sampled--trained-minilm-pair-scores) has a separate replay.
+
+## Sampled · Trained MiniLM pair scores
+
+The [CPU classifier](affinity/minilm.blood) over eb98663 uses
+[cross-encoder/ms-marco-MiniLM-L6-v2](https://huggingface.co/cross-encoder/ms-marco-MiniLM-L6-v2/tree/233902d25c440f23af6f7d6e94d2946bac0bee0a).
+It verifies SHA-256 for the base and vocabulary before parsing them.
+The configuration and 106-entry inventory specify six layers. The I64
+position buffer must enumerate 0 through 511. Floating weights remain F32.
+The [WordPiece tests](affinity/wordpiece_tests.blood) check the ASCII
+subset, special-token refusal, clipping and segmentation. The [BERT
+tests](affinity/bert_tests.blood) exercise post-residual normalization,
+full attention, bias and Gaussian GELU.
+
+An isolated offline Transformers 5.27.1 AutoModelForSequenceClassification
+with torch 2.10.0+cpu, SDPA, four threads and AutoTokenizer generated
+raw F32 logits in evaluation mode. Each pair was encoded separately
+with only the second side truncated. The private reference text digest
+was `77fce6c09f47aa9cf223a01c3702e2d0c8feb1db9fcdaaf45c066b49ece8c97f`.
+Blood 0.0.26 native passed the [six supplied pairs](lab/minilm_tests.blood)
+within `1e-5 + 1e-4 * abs(reference)`. Maximum absolute difference was
+below 1.908e-6. A separate workspace caller loaded the model and scored
+the first pair via the public API. Exact and clipped 512-position cases
+agreed on the logit and differed in the clipping flag.
+
+These samples cover [pair scoring](lab/PAIR.md) only. No independent
+search evaluation, score calibration, Unicode support or picker adoption
+is implied.
 
 ## Observed · 9B attention boundary
 
@@ -1572,6 +1599,17 @@ the preceding upstream output and checked all 266,240 output coordinates.
 All 31 isolated comparisons passed the original limit. Layer 1 already
 passed from the pinned IDs. This is consistent with accumulated differences
 and leaves the end-to-end failure open.
+
+As a sensitivity check we kept the original SDPA reference fixed and
+generated a second upstream capture with eager attention. The model,
+IDs, attention mask and positions matched. The eager manifest digest
+was `6daab66fe25b486b094ca1a0aadbdf2d02611809f5354b0993d6c40f9d9c6462`.
+Blood compared both sets of F32 tensors with the same limit. One of
+266,240 layer-32 coordinates exceeded it (row 37, channel 3400, absolute
+error 1.3233e-5 rounded up). The other checkpoints and all 8,320 final
+coordinates passed. This shows sensitivity to the upstream attention
+implementation. The location differs from the Blood failure, so this
+control does not establish its cause or clear the failed comparison.
 
 ## Observed · Persistent 9B GPU buffers
 

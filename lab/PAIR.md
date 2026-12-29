@@ -1,12 +1,48 @@
 # Joint query and passage scoring
 
+## Trained CPU scorer
+
+Use the [pinned MS MARCO MiniLM-L6-v2 checkpoint](https://huggingface.co/cross-encoder/ms-marco-MiniLM-L6-v2/tree/233902d25c440f23af6f7d6e94d2946bac0bee0a).
+Supply `model.safetensors` (90,870,598 bytes) and `vocab.txt` (231,508
+bytes) from that revision. The caller owns file access. The library checks
+both SHA-256 pins and the complete tensor inventory. Keep the loaded model
+for repeated calls. With scheduler capability and `std.tasks.PoolTasks`
+in scope, an external Blood caller can use
+
+```blood
+let scorer = affinity.MiniLm.load(move weights,vocab)?
+let result = scorer.score("Where is the blue key?", "The blue key is in the oak desk.")?
+```
+
+`result.logit` is a raw signed F32 score. A higher value indicates stronger
+model preference. It is neither a probability nor a calibrated abstention
+threshold. Avidity owns ordering. Keep failed pairs distinct from zero scores.
+
+The uncased WordPiece tokenizer accepts printable ASCII, tab, CR and LF.
+It rejects empty sides, unsupported bytes and the five reserved bracketed
+tokens even beyond the cutoff. Unknown words and words over 100 bytes use
+the unknown token. The input is CLS, query, SEP, passage, SEP. Segment 1
+starts with the passage. Queries over 508 pieces fail. The passage keeps
+as many pieces as fit in 512 positions, reserving the last separator.
+`result.clipped` reports discarded passage pieces.
+
+To replay the [six frozen scores](minilm_tests.blood), copy that file to
+`affinity/logits_tests.blood` in a disposable checkout. Keep the original
+`affinity/minilm_tests.blood`. Point `MINILM_DIR` at the private directory
+containing both assets and run
+`BLOOD_THREADS=4 blood test --engine native -k "MiniLM matches" --timeout 240 --show-output`.
+The [numerical checks](../CLAIMS.md#sampled--trained-minilm-pair-scores)
+do not evaluate retrieval quality.
+
+## Analytical fixture
+
 The opt-in [pair-xy-v1 scorer](pair.blood) demonstrates the cross-encoder
 operation on one supplied pair. It has a fixed two-symbol vocabulary and
 invented weights. It reads no files, retrieves no candidates and makes no
 ordering decisions. Avidity owns ranking. This lab provides no trained
 relevance scores or public API.
 
-## Replay
+### Fixture replay
 
 Use a disposable workspace copy with Blood 0.0.26. Copy `lab/pair.blood`
 and [its tests](pair_tests.blood) into `affinity/`, then run
@@ -35,6 +71,5 @@ different retained passage tokens has total passage weight
 `W / (n + 3 + W)`. The tests evaluate this expression independently
 for both signs and a swapped pair with unequal input lengths.
 
-A trained reranker still needs a pinned model, its own tokenizer and
-pair format, independent reference scores, and a separate relevance,
-latency and memory evaluation before adoption.
+The fixture is independent of the trained model. It exercises joint
+attention and clipping without downloading any assets.

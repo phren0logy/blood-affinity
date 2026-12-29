@@ -9,8 +9,8 @@ In the [search workflow](docs/blood-ecosystem.md), Fibril supplies authorized
 passages and rechecks access and source revisions before display. Avidity
 retrieves lexical candidates and can rerank them with supplied vectors
 before pagination. Ordinary lexical search needs no model.
-The [experimental pair scorer](lab/PAIR.md) uses invented weights and
-does not participate in search.
+For a trained cross-encoder, [MiniLM](lab/PAIR.md) scores one supplied
+query and passage at a time. Callers choose which pairs to score.
 
 ## Try the embedding contract
 
@@ -81,8 +81,8 @@ rejects the whole request on clipping. The caller sets the [task budget](CLAIMS.
 See the [embedding contract](DESIGN.md#embedding-contract-v1),
 [claims and measurements](CLAIMS.md) and [project instructions](AGENTS.md).
 
-See [outstanding work](DESIGN.md#outstanding-work) for the planned
-cross-encoder reranker and how it relates to Avidity’s existing MaxSim path.
+See [outstanding work](DESIGN.md#outstanding-work) for evaluation against
+Avidity’s existing MaxSim path.
 
 ## License
 

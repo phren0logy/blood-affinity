@@ -1,6 +1,6 @@
 namespace affinity
 
-/// Exact, trusted inventory for a nonempty floating-point weight file.
+/// Exact, trusted inventory for a nonempty tensor file.
 pub struct TensorSpec {
     pub name: str
     pub dtype: str
@@ -35,6 +35,7 @@ priv fn validate_spec(spec: TensorSpec, mut field: std.json.Cursor) -> Span fail
     let span = Span { start: 0, end: 0 }
     let size: u64 = match spec.dtype {
         "F32" => 4
+        "I64" => 8
         "F16" | "BF16" => 2
         _ => { fail .Dtype }
     }
