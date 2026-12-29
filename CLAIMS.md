@@ -636,3 +636,39 @@ Avidity reported a tokenizer-only witness on Affinity f964c39 with two
 4096-position documents and a 1005-position query inside 4096 wire bytes.
 That pin predates the four-lane kernel. The wire cap alone cannot guarantee
 a timely result. Keep timeout and lexical fallback in the caller.
+
+## Observed · Parallel attention
+
+At 512 tokens an instrumented disposable copy of 3fdf374 spent 242 ms
+on scoring plus softmax and 196 ms combining values. These were separate
+clock intervals per query head summed across one synthetic call.
+The [updated kernel](affinity/attention.blood) (blob `e50599fc`) distributes
+both stages by query row. The output has disjoint whole-row slices. Each
+chunk owns one reusable F64 score row. Rounding rows per chunk up means
+the number of allocated score rows cannot exceed the planned count.
+The budget covers logical buffer payloads, excluding task runtime overhead.
+
+[Tests](affinity/parallel_attention_tests.blood) check 63/64 rows, the cap
+of eight, exact and one-byte-short thresholds, and all 1340 output values
+on 67 irregular rows. A direct softmax reference matched to 1e-6.
+Parallel results matched the one-buffer serial path bitwise. Forcing all
+chunks to read starting at row zero failed the intended bit comparison
+in a disposable native build. These are sampled checks. They do not
+measure allocator behavior or how many workers actually ran.
+
+The [timing entry](lab/attention_timing.blood) (blob `66a626f5`) used
+the same O1 protocol as the isolated test, on the shared i7-13700K with
+Blood 0.0.26. Run with `BLOOD_THREADS=4 nice -n 19 timeout 10 ./candidate`
+using the 3fdf374 driver on the baseline and the new driver on the candidate.
+Two runs each in candidate, baseline, baseline, candidate order. Each
+checked every F32 output against the analytic expectation.
+
+| Tokens | Serial ms | Parallel ms |
+| --- | ---: | ---: |
+| 64 | 7.7–9.2 | 3.6–3.7 |
+| 128 | 27.6–27.7 | 12.3–12.5 |
+| 256 | 108.7–109.3 | 31.6–32.1 |
+| 512 | 439.1–439.3 | 119.4–120.6 |
+
+No parallel 4096-position timing or full model run in this comparison.
+The earlier 320-second projection applies to the serial revision only.

@@ -216,7 +216,7 @@ provides comparison equations for scaled attention and recurrent gated delta
 updates. The [attention kernels](affinity/attention.blood) stay private until a
 model caller defines the layer boundary. They share widened dot products
 and logical payload checks with projection. One head takes unpadded rows.
-Full attention includes every key and reuses one max-shifted softmax row.
+Full attention includes every key and reuses one softmax row per chunk.
 Four adjacent value channels share each token lookup in separate F64 lanes.
 Each lane sums in token order. Remaining channels use the scalar loop.
 The causal kernel starts at zero, decays state, predicts the current value,
@@ -346,7 +346,7 @@ Infer head width from query normalization weights and require matching
 key normalization. Each query head has adjacent query and gate blocks.
 Normalize and rotate each head separately. Query head h reads key and
 value head floor(h / group size). Keep K and V compact, reuse one score
-row and concatenate results in query order before the output projection.
+row per chunk and write results in query order before the output projection.
 The one-head case uses the same indexing. No changes to Avidity.
 
 ## Learned recurrent layer
@@ -498,12 +498,20 @@ at width 4096 against its CPU result with the existing F32 threshold.
 
 ### Full-document CPU decision
 
-The [4096-position probe](CLAIMS.md#observed-and-projected--attention-at-4096-positions)
+The serial [4096-position probe](CLAIMS.md#observed-and-projected--attention-at-4096-positions)
 puts full attention alone over the optional worker's time budget at the
 observed rate. Defer another full-model attempt. Each of eight heads
 scores every token pair across 256 features and then reduces the same
 pairs across 256 value channels. The value loop revisits rows at a
-512-float stride for each four-channel group. This is a candidate for
-improving locality. The timing covers both stages together and cannot
-identify their individual shares. Compare them separately before changing
-the kernel again. Keep request deadlines and fallback outside Affinity.
+512-float stride for each four-channel group. Both scoring and value
+reduction took substantial time at 512 rows, so split independent query
+rows across the caller's existing task pool. Below 64 rows, stay serial.
+Otherwise divide rows into at most eight contiguous chunks, limited by
+the remaining scratch budget after reserving output. A single score row
+still suffices for serial execution. At 4096 positions eight F64 score
+rows need 256 KiB alongside 32 MiB of output. The cap bounds temporary
+storage independently of the caller's worker count.
+
+[Modest timings](CLAIMS.md#observed--parallel-attention) support this change.
+Measure parallel attention at capacity before reconsidering full inference.
+Keep request deadlines and fallback outside Affinity.

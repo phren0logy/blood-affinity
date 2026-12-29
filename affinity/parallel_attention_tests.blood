@@ -1,0 +1,79 @@
+namespace affinity
+
+priv fn irregular(rows: u64, width: u64, step: u64, prime: u64) -> Matrix fails { MatrixError } {
+    let count = rows * width
+    Matrix.from_vec(rows, width, Vec.from_fn(count) { i =>
+        ((i * i * step + i * 29 + 11) % prime).to_f32() / 37.0 - prime.to_f32() / 74.0
+    }, count * 4)?
+}
+
+test "parallel attention is bit identical across score buffer budgets" {
+    // Four query heads share two key/value heads. Keys are 3 wide and values 5,
+    // so each head covers one four-lane block and one scalar tail channel.
+    // 67 is prime, so no split into two to eight chunks is even.
+    let q = irregular(67, 12, 7, 101)?
+    let k = irregular(67, 6, 13, 103)?
+    let v = irregular(67, 10, 17, 211)?
+    let output: u64 = 67 * 20 * 4
+    let scores: u64 = 67 * 8
+    provide { std.tasks.PoolTasks } {
+        assert (try full_attention(q, k, v, 3, output + scores - 1)) is .Err(.OverBudget)
+        let serial = full_attention(q, k, v, 3, output + scores)?
+        assert serial.rows() == 67 && serial.width() == 20
+
+        // Direct softmax, 1 / sum(exp(s[m] - s[j])), without peak subtraction.
+        let root: f64 = 3.0
+        let scale = 1.0 / root.sqrt()
+        let heaviest: f64 = 0.0
+        for i in 0..67 {
+            for head in 0..4 {
+                let shared = head / 2
+                let s: Vec<f64> = Vec.from_fn(67) { j =>
+                    let total: f64 = 0.0
+                    for d in 0..3 {
+                        total += q.values()[i*12 + head*3 + d].to_f64() * k.values()[j*6 + shared*3 + d].to_f64()
+                    }
+                    total * scale
+                }
+                let mean: Vec<f64> = Vec.filled(5, 0.0)
+                for j in 0..67 {
+                    let inverse: f64 = 0.0
+                    for m in 0..67 { inverse += (s[m] - s[j]).exp() }
+                    let weight = 1.0 / inverse
+                    heaviest = heaviest.max(weight)
+                    for c in 0..5 { mean[c] += weight * v.values()[j*10 + shared*5 + c].to_f64() }
+                }
+                for c in 0..5 {
+                    assert (serial.values()[i*20 + head*5 + c].to_f64() - mean[c]).abs() < 0.000001
+                }
+            }
+        }
+        // Uniform weights are 1/67 and would hide swapped rows. Require a clear peak.
+        assert heaviest > 4.0 / 67.0
+
+        let limits: Vec<u64> = [
+            output + 2*scores - 1, output + 2*scores,
+            output + 3*scores,
+            output + 8*scores - 1, output + 8*scores,
+            output + 64*scores
+        ]
+        for limit in limits {
+            let actual = full_attention(q, k, v, 3, limit)?
+            assert actual.rows() == 67 && actual.width() == 20
+            for i in 0..1340 {
+                assert actual.values()[i].to_bits() == serial.values()[i].to_bits()
+            }
+        }
+    }
+}
+
+test "attention bounds chunks by rows and remaining score storage" {
+    assert attention_chunks(63,63,std.u64.MAX)? == 1
+    assert attention_chunks(64,64,std.u64.MAX)? == 8
+    for slots in 1..9 {
+        let bytes = 64*4 + slots*64*8
+        assert attention_chunks(64,64,bytes)? == slots
+        if slots > 1 { assert attention_chunks(64,64,bytes-1)? == slots-1 }
+    }
+    assert attention_chunks(4096,4096*2048,ENCODE_BYTES)? == 8
+}

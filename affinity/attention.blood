@@ -57,29 +57,51 @@ priv fn delta_attention(q: Matrix, k: Matrix, v: Matrix, gates: Matrix, limit: u
     Matrix.from_vec(v.rows(), v.width(), move output, limit)?
 }
 
+// Each disjoint chunk reuses one F64 score row. Reserve at least one.
+priv fn attention_chunks(rows: u64, count: u64, limit: u64) -> u64 fails { MatrixError } {
+    check_buffers(count, rows, limit)?
+    if rows < 64 { return 1 }
+    std.num.min(8, (limit - count * 4) / (rows * 8))
+}
+
 /// Flat token rows, consecutive query groups sharing one key/value head.
-priv fn full_attention(q: Matrix, k: Matrix, v: Matrix, width: u64, limit: u64) -> Matrix fails { MatrixError } {
+priv fn full_attention(q: Matrix, k: Matrix, v: Matrix, width: u64, limit: u64) -> Matrix needs { std.tasks.Tasks } fails { MatrixError } {
     if width == 0 || k.width() % width != 0 || q.width() % k.width() != 0 ||
         q.rows() != k.rows() || q.rows() != v.rows() { fail .InvalidShape }
     let kv_heads = k.width() / width
     if v.width() % kv_heads != 0 { fail .InvalidShape }
-    let value_width = v.width() / kv_heads
     let group = q.width() / k.width()
     let out_width = element_count(v.width(), group) ?? { fail .ByteOverflow }
     let count = element_count(q.rows(), out_width) ?? { fail .ByteOverflow }
-    check_buffers(count, q.rows(), limit)?
+    let chunks = attention_chunks(q.rows(), count, limit)?
+    let output: Vec<f32> = Vec.filled(count,0.0)
+    if chunks == 1 {
+        attention_rows(q,k,v,width,0,mut output)
+    } else {
+        let rows = (q.rows() + chunks - 1) / chunks
+        std.tasks.par_for_chunks_mut(mut output, rows*out_width) { index, mut chunk =>
+            attention_rows(q,k,v,width,index*rows,mut chunk)
+        }
+    }
+    Matrix.from_vec(q.rows(), out_width, move output, limit)?
+}
+
+// Inputs have equal row counts and each destination spans whole query rows.
+priv fn attention_rows(q: Matrix, k: Matrix, v: Matrix, width: u64, first: u64, mut output: [f32]) {
+    let group = q.width() / k.width()
+    let value_width = v.width() / (k.width() / width)
     let scores: Vec<f64> = Vec.filled(q.rows(), 0.0)
-    let output: Vec<f32> = Vec.with_capacity(count)
+    let at: u64 = 0
     let scale = 1.0 / width.to_f64().sqrt()
-    for i in 0..q.rows() {
-        let row = q.row(i)?
+    for i in first..first + output.len() / (v.width()*group) {
+        let row = q.values()[i*q.width()..(i+1)*q.width()]
         for head in 0..(q.width() / width) {
             let start = head * width
             let query = row[start..start + width]
             let key_start = (head / group) * width
             let peak = std.f64.NEG_INFINITY
             for j in 0..k.rows() {
-                let key = k.row(j)?
+                let key = k.values()[j*k.width()..(j+1)*k.width()]
                 let score = dot_product(query, key[key_start..key_start + width]) * scale
                 peak = peak.max(score)
                 scores[j] = score
@@ -96,19 +118,22 @@ priv fn full_attention(q: Matrix, k: Matrix, v: Matrix, width: u64, limit: u64) 
             while c + 4 <= value_start + value_width {
                 let acc = std.simd.f64x4.splat(0.0)
                 for j in 0..v.rows() {
-                    let x = v.row(j)?
+                    let x = v.values()[j*v.width()..(j+1)*v.width()]
                     let lanes = std.simd.f64x4.from_array([x[c].to_f64(), x[c+1].to_f64(), x[c+2].to_f64(), x[c+3].to_f64()])
                     acc = acc.add(lanes.mul(std.simd.f64x4.splat(scores[j])))
                 }
-                for lane in acc.to_array() { output.push((lane / sum).to_f32()) }
+                for lane in acc.to_array() {
+                    output[at] = (lane / sum).to_f32()
+                    at += 1
+                }
                 c += 4
             }
             for channel in c..value_start + value_width {
                 let value: f64 = 0.0
-                for j in 0..v.rows() { value += scores[j] * v.row(j)?[channel].to_f64() }
-                output.push((value / sum).to_f32())
+                for j in 0..v.rows() { value += scores[j] * v.values()[j*v.width()+channel].to_f64() }
+                output[at] = (value / sum).to_f32()
+                at += 1
             }
         }
     }
-    Matrix.from_vec(q.rows(), out_width, move output, limit)?
 }

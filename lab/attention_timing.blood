@@ -1,8 +1,8 @@
 namespace affinity
 
-// Standalone synthetic timing entry. No weights, tokenizer or scheduler.
+// Standalone synthetic timing entry. No weights or tokenizer.
 pub fn main() fails { MatrixError } {
-    provide { std.sys.Host } {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
         let args = std.os.args()
         let sizes: Vec<u64> = if args.is_empty() { [64,128,256,512] } else {
             assert args.len() == 1 && args[0] == "capacity"
