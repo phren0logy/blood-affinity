@@ -1436,7 +1436,8 @@ It is not a serving benchmark. No Mac WebGPU run is implied.
 
 Next measure reuse across supplied documents within a fixed memory budget.
 Keep setup, transfer, compute, readback and peak memory separate. Longer
-sequences and GPU query outputs still need their own checks.
+sequences still need their own checks. The [query trial](#sampled--9b-hybrid-query)
+uses the same split and tolerance.
 
 ## Sampled · 9B query replay
 
@@ -1462,3 +1463,38 @@ final F32 digest was
 `d3085272266ace6981c36d228bd05c8075c3f8399191dc9dda5c2f9686ba20ee`.
 This checks one short query on CPU. Ranking quality, mixed-model
 compatibility and arbitrary text remain open.
+
+## Sampled · 9B hybrid query
+
+The private [streamed hybrid](#streamed-9b-hybrid) labs used cached
+weights, the bac83ad CPU core and the bffd46a [query replay](#sampled--9b-query-replay)
+as a fixed target. Each ran one four-token query with Blood 0.0.26,
+four CPU threads and an external deadline of at most 600 seconds.
+The input was `a!1` with marker 248077 and retained positions 0, 1, 2, 3.
+Only the three feed-forward matrix products per layer ran on GPU.
+The CPU and hybrid streams propagated their own states across layers.
+Every coordinate must be finite and within `1e-5 + 1e-4 * abs(cpu)`.
+Each repeated feed-forward call on the same layer must match exactly.
+
+The RTX 4090 WebGPU/Vulkan run also checked each stream directly against
+the frozen upstream query at layers 1, 4, 16, 32 and the normalized output.
+All 66,048 coordinates per stream passed. The largest hybrid error against
+upstream used 52.44% of the allowance rounded up. Peak final error against
+upstream was below 7.451e-8. The document manifest failed before inference.
+The [query replay instructions](DESIGN.md#replaying-the-9b-loader-probe)
+cover the CPU reference. The device harnesses remain private experiments.
+
+The RTX 4090, Radeon 8060S on Strix (WebGPU/Vulkan) and M2 Max (direct
+Metal) each passed all 32 layer comparisons, 32 repeats and 512 final
+coordinates. The largest layer difference against CPU was below 3.052e-5
+and used at most 21.44% of the allowance. Peak final difference against
+CPU was below 2.981e-8. All three CPU outputs matched the pinned CPU
+digest. All three hybrid F32 outputs shared SHA-256
+`0c28da4b9df323789f5f4e54952a35a2f129bfd07f7c5b7c7880aa3150ba1fd0`.
+
+The remote labs used the supplied IDs, positions and CPU digest. They
+rejected a document role, document marker and malformed positions before
+reading weights. The RTX lab tested role and position rejection separately.
+These checks apply to the fixed probe. They do not change the public
+embedding contract. The sample establishes no general cross-device
+identity, performance gain, long-query accuracy or ranking quality.
