@@ -105,7 +105,7 @@ Four invented tests check rank and leftmost ties, boundaries between pieces,
 invalid rules, roles, masks and exact versus one-over lengths for each role.
 
 The [optional native probe](lab/tokenizer_tests.blood) blob
-`271cb560628c71bf80dad1b1199fbdb1f4d57f99` passed on Linux x86-64 using
+`450cef774ff27d6bcd4cbe6475bbb0914e536d16` passed on Linux x86-64 using
 the [pinned asset and assumptions](DESIGN.md#late-tokenizer-milestone).
 The hand-derived vocabulary IDs for separate pieces `a`, `!`, ` a`,
 `!!`, ` !` and composed `é` were 64, 0, 264, 2834, 729 and 933 after
@@ -377,3 +377,22 @@ roles matched the frozen layer and final-row comparison above in native
 development. The [tokenizer probe](lab/tokenizer_tests.blood) checked
 1024 and 4096 positions including prefixes, one over each cap, and rejection
 of non-ASCII beyond clipping. Full-length inference remains unmeasured.
+
+## Observed · Independent passage vectors
+
+The [passage test](lab/passage_tests.blood) blob
+`938b01c1bf9b165f9cad633d69b9e70fcac3314d` ran on native Blood 0.0.26
+in development mode against `1678ff1`. Claude Sonnet 5.6 reused the blind
+f64 kernels, hand-split the three strings, independently applied byte-pair
+merges in Blood and froze the private manifest before comparison. SHA-256
+was `30906ee9b71ad7b2427c6c4813450015e1a8c68e2b6ffa4f5dda0e59372bac4b`.
+The public query and first document and the experimental NFC document
+matched the [expected IDs and masks](DESIGN.md#passage-comparison).
+Every component met the existing threshold. Maximum absolute difference
+was below 1.77e−8. Both accent spellings passed against the same composed
+reference. Only the composed spelling was independently encoded.
+
+The pinned tokenizer probe also verified NFC, all 35 added tokens marked
+unnormalized and a masked leading punctuation token consuming document
+capacity before clipping. These examples do not establish general Unicode
+equivalence, upstream runtime parity or ranking quality.

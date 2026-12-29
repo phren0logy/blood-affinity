@@ -4,6 +4,16 @@ test "pinned vocabulary smoke" {
     provide { std.sys.Host } {
         let data = std.sys.Fs.read(".affinity-lab/tokenizer.json")?
         assert std.text.to_hex(std.crypto.sha256(data).to_vec()) == "a171436d73b1d30b9ba99ff6b7f15efcf45cf428b6ff908842286a8057030b1c"
+        let source = std.json.Cursor.new(data)
+        let root = (source.next_doc() ?? { fail TokenError.InvalidVocabulary }) ?? { fail TokenError.InvalidVocabulary }
+        assert root.field("normalizer")?.field("type")?.as_str()? == "NFC"
+        let added = root.field("added_tokens")?
+        let count: u64 = 0
+        while added.next_elem()? is .Some(token) {
+            assert !token.field("normalized")?.as_bool()?
+            count += 1
+        }
+        assert count == 35
         let late = Late.load(data)?
         for role in [Role.Query,Role.Document] {
             let limit: u64 = if role is .Query { 1024 } else { 4096 }
@@ -11,6 +21,12 @@ test "pinned vocabulary smoke" {
             for _ in 1..limit { digits.push("1") }
             let exact = late.encode_ascii(role,digits)?
             assert !exact.truncated && exact.ids.len() == limit && exact.positions.len() == limit
+            if role is .Document {
+                let masked = late.encode_ascii(role,"!${digits}")?
+                assert masked.truncated && masked.ids.len() == limit
+                assert masked.ids[1] == 0 && masked.positions.len() == limit - 1
+                assert masked.positions[1] == 2 && masked.positions[limit-2] == limit-1
+            }
             digits.push("2")
             let clipped = late.encode_ascii(role,digits)?
             assert clipped.truncated && clipped.ids == exact.ids && clipped.positions == exact.positions

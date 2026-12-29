@@ -226,7 +226,7 @@ Blood 0.0.26 [regex](https://github.com/anomalyco/blood/tree/v0.0.26/pkg/regex)
 uses Unicode 16.0 categories. The [standard text API](https://github.com/anomalyco/blood/blob/v0.0.26/std/unicode.blood)
 has no public general NFC operation. Domain-specific IDNA mappings would
 alter ordinary text. Prefer an upstream NFC primitive matching the reference
-Unicode version. That version remains unconfirmed.
+Unicode version. See the version difference below.
 
 ### Unicode 16 NFC experiment
 
@@ -415,3 +415,32 @@ Average the RMS-normalized updated rows and add half this mean with
 components swapped to each row. Repeat six times. Final projection
 normalizes (2x, −y). Check intermediate residuals separately because
 final normalization can hide scale errors.
+
+## Passage comparison
+
+The [optional lab](lab/passage_tests.blood) uses the same CPU model and
+comparator. The first two cases call the public encoder. The last one
+checks public rejection and feeds both accent spellings through the
+experimental NFC implementation, scanner and shared inference path.
+
+| Input | Role | IDs | Retained positions |
+| --- | --- | --- | --- |
+| red fox? | Query | 248077, 1114, 37550, 30 | 0, 1, 2, 3 |
+| red fox! | Document | 248078, 1114, 37550, 0 | 0, 1, 2 |
+| café 2. | Document | 248078, 895, 56868, 220, 17, 13 | 0, 1, 2, 3, 4 |
+
+To replay, prepare the [NFC inputs](#unicode-16-nfc-experiment) and
+[model cache](#pinned-cpu-replay) in a disposable checkout. Copy
+`lab/{model,nfc,passage}_tests.blood` into `affinity/`. Set
+`AFFINITY_PASSAGES` to the private directory containing the second frozen
+REFERENCE.md, q.bin, a.bin and b.bin. Run
+`BLOOD_NO_VERDICT_CACHE=1 blood test -k 'independent CPU passage' --engine native --dev --timeout 300`.
+
+The [Python Tokenizers 0.23.3 lock](https://github.com/huggingface/tokenizers/blob/v0.23.3/bindings/python/Cargo.lock#L1181-L1184)
+pins unicode-normalization-alignments 0.1.12. Its [tables](https://docs.rs/unicode-normalization-alignments/0.1.12/src/unicode_normalization_alignments/tables.rs.html#18)
+declare Unicode 9.0.0. Our lab uses Unicode 16.0. The checkpoint alone
+does not identify an exact runtime build. [Added token extraction](https://github.com/huggingface/tokenizers/blob/v0.23.3/tokenizers/src/tokenizer/added_vocabulary.rs#L494-L515)
+handles unnormalized markers before normalizing remaining spans. Affinity
+rejects embedded markers. The [Sentence Transformers 6.0 mask](https://github.com/huggingface/sentence-transformers/blob/v6.0.0/sentence_transformers/multi_vector_encoder/modules/multi_vector_mask.py#L92-L152)
+compares token IDs after contextualization. Only exact skiplist IDs are
+removed for documents. The prefix and composite punctuation tokens remain.

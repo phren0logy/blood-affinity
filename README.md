@@ -1,7 +1,7 @@
 # Affinity
 
 Affinity is an experimental in-process [Blood](https://github.com/anomalyco/blood)
-library for producing token embeddings. The first planned target is
+library for producing token embeddings. The first target is
 [Perplexity Late 0.6B](https://huggingface.co/perplexity-ai/pplx-embed-v2-late-0.6b)
 on CPU. [Avidity](https://github.com/phren0logy/blood-avidity) will use
 the vectors to rank passages.
@@ -12,7 +12,7 @@ the vectors to rank passages.
 to ASCII or caller-normalized, pre-split text. A [scalar kernel](affinity/projection.blood)
 projects and normalizes supplied hidden states. The [CPU stack](affinity/stack.blood)
 runs two- and twelve-layer synthetic fixtures. An [opt-in CPU test](lab/model_tests.blood)
-also matched an independent Blood calculation on two invented ASCII inputs
+also matched an independent Blood calculation on invented ASCII inputs
 with pinned weights. External runtime parity remains open.
 [Unicode normalization](DESIGN.md#unicode-16-nfc-experiment)
 is confined to an opt-in experiment.
