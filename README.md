@@ -33,17 +33,18 @@ Tools. Check `blood --version` and use the newest
 prereleases, as your default.
 
 ```sh
-git clone https://github.com/phren0logy/blood-affinity.git
-cd blood-affinity
-blood pkg fetch
-git diff --exit-code HEAD -- package.lock
-blood pkg fetch --frozen
+git clone https://github.com/phren0logy/blood-affinity.git &&
+cd blood-affinity &&
+blood pkg fetch &&
+git diff --exit-code HEAD -- package.lock &&
+blood pkg fetch --frozen &&
 blood test -k 'axes-v1'
 ```
 
 The first `blood` command downloads [Blood's regex package](affinity/package.blood),
-the only dependency. Stop if `git diff` reports a change. The last line should
-report `passed=1 failed=0`.
+the only dependency. If `package.lock` differs from the committed version,
+Git shows the change and the commands stop before testing. Review the
+difference before continuing. On success, look for `passed=1 failed=0`.
 
 The [test](affinity/embedding_tests.blood) uses invented vectors with two
 numbers each. It checks that a question and three passages keep their values,
