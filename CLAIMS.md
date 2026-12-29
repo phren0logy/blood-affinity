@@ -561,3 +561,20 @@ Every output equaled the F32 conversion of the exact integer product
 of one-based row, one-based channel and 1024. Setup and validation are
 excluded. These single observations cover one projection. Full document
 latency, peak RSS and numerical parity at capacity remain unmeasured.
+
+## Inconclusive · Full document at 974fb2c
+
+One [bounded document probe](lab/full_document.blood) (blob `dad6bb88`)
+used the private pinned CPU assets, Blood 0.0.26 (#9278c48e), O1, four
+workers and nice 15 on the shared i7-13700K. The input has 4095 invented
+digits plus the document prefix. The process reached the 360-second wall
+limit (exit 124) without reporting a result. The interval included load,
+desktop test overlap and approximately 32 seconds suspended to yield to
+a keyboard burst test. It is not an encode latency measurement.
+
+Linux reported VmHWM 4,273,164 KiB through 350 seconds, including load.
+This is a lower bound on peak process RSS for the attempt. No complete
+matrix was available to check shape, positions, finiteness or norms.
+Full-length validity and timing remain open. Before another model run,
+isolate [full attention](affinity/attention.blood) on synthetic inputs to
+measure its quadratic work independently of the QKV projection.

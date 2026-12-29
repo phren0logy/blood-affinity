@@ -444,6 +444,13 @@ To check the packing boundary, use [the capacity probe](lab/capacity.blood)
 in place of the timing entry with the same build settings. It exercises
 one projection at 4086, 4087 and 4096 rows without loading any model.
 
+For a single end-to-end capacity check, substitute the [full document
+entry](lab/full_document.blood) for the timing entry. On a quiet Linux
+host with the pinned private cache and adequate memory, run once with
+`BLOOD_THREADS=4 nice -n 15 timeout 360 ./candidate`. It measures encoding
+after load and reports peak process RSS through the end of encoding.
+The 4095 digits plus document marker fill the input without clipping.
+
 ## Validation goals and remaining work
 
 - **Unicode.** Require the Unicode 9 conformance corpus, version-sensitive
@@ -465,7 +472,11 @@ one projection at 4086, 4087 and 4096 rows without loading any model.
   attention despite the earlier concern in the blind manifest. The
   [ONNX comparison](https://huggingface.co/nicolasembleton/pplx-embed-v2-late-0.6b-ONNX)
   and [MLX implementation](https://github.com/Obscyra-app/pplx-embed-mlx)
-  yielded no reusable F32 reference rows in this search.
+  yielded no reusable F32 reference rows in this search. The cached
+  [pinned upstream inventory](https://huggingface.co/perplexity-ai/pplx-embed-v2-late-0.6b/tree/7bba8e7cf2075dec747fa8557f41eb90e70361ed)
+  contains model and tokenizer assets but no reference outputs for
+  `a!` and `a!1`. The independent Blood fixtures cannot establish what
+  the upstream runtime actually emitted.
 
 ## Bounded 9B feasibility
 
