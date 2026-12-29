@@ -513,5 +513,9 @@ rows need 256 KiB alongside 32 MiB of output. The cap bounds temporary
 storage independently of the caller's worker count.
 
 [Modest timings](CLAIMS.md#observed--parallel-attention) support this change.
-Measure parallel attention at capacity before reconsidering full inference.
+The [four-worker capacity sample](CLAIMS.md#observed-and-projected--parallel-attention-at-capacity)
+projects about 54 seconds of full attention per full document. That leaves
+room for other work on a single document, with no end-to-end guarantee.
+Two such documents can fit the wire cap and share one deadline. Keep
+the full-model check separate from this synthetic measurement.
 Keep request deadlines and fallback outside Affinity.

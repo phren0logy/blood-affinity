@@ -672,3 +672,26 @@ checked every F32 output against the analytic expectation.
 
 No parallel 4096-position timing or full model run in this comparison.
 The earlier 320-second projection applies to the serial revision only.
+
+## Observed and projected · Parallel attention at capacity
+
+One [synthetic capacity call](lab/attention_timing.blood) on 88f73a8
+(Blood 0.0.26 #9278c48e, O1, shared i7-13700K) took **9.040001282 s**.
+The driver checked all 4096 × 2048 F32 values against the signed tanh(1)
+expectation. The clock covers the kernel, output allocation and internal
+validation. Input generation and the independent check are outside it.
+Use the disposable build above and run once with
+`BLOOD_THREADS=4 nice -n 19 timeout 100 ./capacity capacity` after naming
+the binary `capacity`. Timed desktop work had cleared. No Sway or wtype
+was observed at launch, during the sample or at exit. Another Blood
+process briefly overlapped. Linux CPU pressure (some, avg10) was 0.01%
+before and 0.36% after, with memory pressure (some, avg10) at zero.
+
+**Projection** at that rate, six sequential calls take 54.240 seconds
+for one full document, or 108.480 seconds for two. The earlier serial
+measurement was 53.334 seconds per call on a different revision under
+different contention. These single samples cannot isolate the effect of
+worker count. Neither timing includes projections, recurrent layers,
+feed-forward work, loading, query encoding or ranking. No model ran.
+Fibril's 180-second deadline covers the entire child process. The result
+does not establish that a request will finish in time.
