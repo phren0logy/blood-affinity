@@ -335,5 +335,33 @@ each produced three finite width-128 rows within the Embedding squared-norm
 tolerance of 1e−5 after twelve layers. Native development and release passed.
 Treat release as provisional due to the Clang 23.1.5 vectorization warning.
 No cross-build vector comparison, performance measurement or retrieval trial
-ran. [Independent model parity](DESIGN.md#independent-reference-gap) remains
-inconclusive.
+ran in that smoke test.
+
+## Observed · Blind Blood comparison
+
+On Linux x86-64 with Blood 0.0.26 (#9278c48e), the [native development
+probe](lab/model_tests.blood) blob `d9fe4c5c2671baaafad087f774c94018aa6c2b61`
+compared Affinity at `fba3880` to a separate implementation by Claude
+Sonnet 5.6. It used the same pinned weights, read the model configuration,
+Transformers 5.4.0 and Sentence Transformers 6.0.0 sources independently,
+and froze its results before seeing Affinity code or outputs. The private
+manifest SHA-256 is `9d630a7bde3e08c3cb7862976ac8e5ad91d7ece1712b74c4187d19849e358dca`.
+The reference used f64 arithmetic rounded to f32 at export. Blood derived
+the IDs and computed the reference and all comparison checks. The delegate
+also used jq to inspect tokenizer structure and sha256sum for one rerun.
+Blood independently rechecked the hashes.
+
+The [two inputs](DESIGN.md#pinned-cpu-replay) use zero-based positions,
+causal delta layers and bidirectional full attention. The manifest prose
+misnumbers the document punctuation. Before comparison we verified the
+frozen code drops token ID 0 at position 2 and retains [0,1,3].
+All components at layers 1, 2, 6 and 12 and all six final rows met the
+predeclared absolute error limit 1e−5 + 1e−4 × |reference|. Maximum
+absolute differences were 1.526e−5 at layer 12 and 2.981e−8 for final
+rows, rounded up. Switching only the reference full attention to causal
+first failed at layer 2, with 20,221 components outside tolerance overall.
+
+This samples two short cases on one toolchain. The reference has no
+isolated full-attention test. Backend-specific causal masking and
+[external runtime parity](DESIGN.md#independent-reference-gap) remain
+unverified. No ranking or holdout evaluation ran.

@@ -299,12 +299,21 @@ Allow memory for both files, hashing and concurrent buffers in addition to
 the 32 MiB per-operation limit. Reuse the private stack and checked Embedding.
 
 The untruncated query `a!` uses IDs [248077,64,0] and retains [0,1,2].
-Document `a!1` uses [248078,64,0,16] and retains [0,1,3]. Require independent
-confirmation of these assumptions before comparing activations. Request F32
+Document `a!1` uses [248078,64,0,16] and retains [0,1,3]. The independent
+Blood calculation confirmed these assumptions. Compare F32
 residuals after layers 1, 2, 6 and 12 for all seven positions at width 1024
 (114,688 bytes), then six normalized rows at width 128 (3,072 bytes).
 That is 117,760 bytes before metadata. Keep Avidity's repair holdout sealed
-pending independent parity and a joint trial freeze.
+pending external parity and a joint trial freeze.
+
+To replay the [independent comparison](CLAIMS.md#observed--blind-blood-comparison)
+set `AFFINITY_REFERENCE` to the absolute private directory containing the
+frozen REFERENCE.md and ten little-endian row-major files. The filenames
+use q or d followed by 1, 2, 6, 12 or final and the .bin extension. The
+test checks the manifest digest and each file digest. Without the variable
+the opt-in test runs only the original smoke check. The reference code and
+outputs stay outside Git. The lab calls run_layer for residuals and run_stack
+for the final result, keeping instrumentation out of the library.
 
 ### Independent reference gap
 

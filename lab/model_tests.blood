@@ -26,6 +26,13 @@ test "pinned CPU query and document smoke" {
         let projection = checked_asset("$root/1_Dense/model.safetensors",524376,"ea18dae8901decaf9533aaeda9123a52770c8b65680f17e37d15ff6fce085172")?
         let base = checked_asset("$root/model.safetensors",2377321184,"107eaae48d026ea20458b30dd755a0f1475b34fcf5a1895123ad67a2385b9d6b")?
         let stack = pinned_stack(move base, move projection)?
+        let reference = std.sys.Env.var("AFFINITY_REFERENCE") ?? ""
+        let manifest = if reference.is_empty() { "" } else {
+            let bytes = std.sys.Fs.read("$reference/REFERENCE.md")?
+            assert std.text.to_hex(std.crypto.sha256(bytes).to_vec()) == "9d630a7bde3e08c3cb7862976ac8e5ad91d7ece1712b74c4187d19849e358dca"
+            std.text.from_utf8(bytes)?
+        }
+        let failures: u64 = 0
         for role in [Role.Query,Role.Document] {
             let query = role is .Query
             let tokens = tokenizer.encode_ascii(role, if query { "a!" } else { "a!1" })?
@@ -43,6 +50,55 @@ test "pinned CPU query and document smoke" {
             }
             let result = run_stack(stack,tokens.ids,move info,33554432)?
             assert result.matrix().rows() == 3 && result.matrix().width() == 128
+            if !reference.is_empty() {
+                let tag = if query { "q" } else { "d" }
+                let hidden = token_rows(stack.base,tokens.ids,33554432)?
+                for i in 0..12 {
+                    hidden = run_layer(stack,i,hidden,33554432)?
+                    let depth = i + 1
+                    if depth == 1 || depth == 2 || depth == 6 || depth == 12 {
+                        failures += compare_rows(manifest,reference,"$tag$depth",hidden,tokens.ids.len(),1024)?
+                    }
+                }
+                failures += compare_rows(manifest,reference,"${tag}final",result.matrix(),3,128)?
+            }
         }
+        assert failures == 0
     }
+}
+
+priv fn outside_screen(actual: f64, reference: f64) -> bool {
+    !actual.is_finite() || !reference.is_finite() ||
+        (actual-reference).abs() > 1e-5 + 1e-4 * reference.abs()
+}
+
+test "reference screening rejects nonfinite and handles signed thresholds" {
+    assert !outside_screen(1e-5,0.0)
+    assert outside_screen(-1.01e-5,0.0)
+    assert !outside_screen(-2.0002,-2.0)
+    assert outside_screen(-2.00022,-2.0)
+    assert outside_screen(std.f32.from_bits(0x7fc00000).to_f64(),1.0)
+    assert outside_screen(1.0,std.f32.from_bits(0x7f800000).to_f64())
+}
+
+priv fn compare_rows(manifest: str, root: str, name: str, actual: Matrix, rows: u64, width: u64) -> u64 needs { std.sys.Fs, std.sys.Stdio, std.r#test.Asserts } fails { std.sys.IoError } {
+    assert actual.rows() == rows && actual.width() == width
+    let path = "$root/$name.bin"
+    assert std.sys.Fs.lstat(path)?.len == rows * width * 4
+    let data = std.sys.Fs.read(path)?
+    assert data.len() == rows * width * 4
+    let digest = std.text.to_hex(std.crypto.sha256(data).to_vec())
+    assert manifest.contains("\n$digest  $name.bin\n")
+    let values = actual.values()
+    let bad: u64 = 0
+    let peak: f64 = 0.0
+    for i in 0..values.len() {
+        let expected = std.f32.from_bits(std.bytes.load_u32_le(data,i*4)).to_f64()
+        let value = values[i].to_f64()
+        if outside_screen(value,expected) { bad += 1 }
+        let delta = (value-expected).abs()
+        if delta > peak { peak = delta }
+    }
+    std.sys.Stdio.eprintln("$name sha256=$digest outside=$bad count=${values.len()} max_abs=$peak")
+    bad
 }
