@@ -37,8 +37,10 @@ provide { std.tasks.PoolTasks } {
 ```
 
 Reuse the model. The [loader](affinity/cpu.blood) verifies lengths, SHA-256
-and tensor inventory. It prepares text weights once. Start
-with `BLOOD_THREADS=8` on a similar desktop. No I/O occurs in the library.
+and tensor inventory. It prepares text weights once. The caller controls
+the [task budget](CLAIMS.md#observed--native-worker-task-budget). Set
+`BLOOD_THREADS=4` in the child environment to match the full-document trial.
+No I/O occurs in the library.
 [Tokenization](DESIGN.md#unicode-input) applies Unicode 9 NFC and rejects
 embedded markers. Rebuild disposable vectors for the new space ID. Check
 `metadata().truncated` before use. See [CPU measurements](CLAIMS.md#observed--prepared-parallel-cpu).

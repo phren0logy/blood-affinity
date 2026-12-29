@@ -722,3 +722,27 @@ numerical parity nor a deadline guarantee. No query, second passage,
 ranking, worker IPC or desktop interaction was timed. Two sequential
 encodes at this rate would exceed the 180-second request budget even
 before those costs. That is a projection, not a two-document measurement.
+
+## Observed · Native worker task budget
+
+On beefmarchy (24 logical CPUs allowed, no local cgroup CPU quota),
+the [standalone pool probe](lab/pool_width.blood) (blob `da86f8a5`) used
+acf8e09, Blood 0.0.26 and O1. Substitute it for the profile entry in
+the disposable build. From / run the absolute executable without arguments
+under `env -i HOME="$HOME"`. Repeat adding only `BLOOD_THREADS=4` or
+`BLOOD_THREADS=1` after HOME. The reported Tasks.width() before and after
+synthetic dense and attention calls was respectively 24, 4 and 1.
+All output checks passed. This reproduces the child environment in an
+isolated executable. It measures available parallelism, not active thread
+counts, worker latency or the defaults on another host.
+
+At 4096 positions [attention](affinity/attention.blood) caps score storage
+at eight rows (262144 bytes combined). The 1024-to-6144 [dense
+projection](affinity/layer.blood) partitions 6144 sums into 48 chunks of
+128. Its four-row packed input and sums together occupy 229376 bytes
+per block, shared across those chunks. These operations run sequentially.
+These are logical scratch payloads derived from the shapes and code,
+excluding outputs, thread stacks, scheduler and allocator costs.
+A HOME-only child can compete for all logical CPUs during dense work.
+Concurrent children have separate pools. The launcher owns any explicit
+width and concurrency limit. Affinity does not alter the environment.
