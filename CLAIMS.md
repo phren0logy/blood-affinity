@@ -941,3 +941,25 @@ Weighted value reduction is the largest measured part of this synthetic
 kernel. The loop revisits each value head in 16-channel tiles. This sample
 cannot distinguish memory stalls from arithmetic cost or identify the
 largest stage of a real encode or picker request. No model ran.
+
+## Inconclusive · Explicit value loads
+
+In a disposable copy of 8dfd9e4 (kernel 7acff29), replace the four
+indexed reads in `four_values` with `std.simd.f32x4.load_slice(x,c).to_array()`
+and widen each lane to F64 before multiplication. Keep reduction order
+and scratch unchanged. The [weighted scalar and tail checks](affinity/weighted_attention_tests.blood)
+and [shared-head checks](affinity/parallel_attention_tests.blood) passed
+natively, as did the scheduler-free VM comparison. O1 still emitted
+individual F32 loads and scalar widening instructions.
+
+On shared beefmarchy with the same compiler, cores and settings as the
+[stage sample](#sampled--where-packed-attention-spends-time), both
+uninstrumented builds passed every [capacity coordinate](lab/attention_timing.blood).
+Original then candidate took 5.731 and 5.569 s. Candidate then original
+took 5.277 and 5.236 s. The faster build changed with order.
+
+One Blood profile per build over 64 through 512 rows counted 6.878
+versus 5.931 billion instructions, 92 allocations each, zero buffer
+copies and 12.6 versus 12.8 MiB peak RSS. Cumulative allocation bytes
+and capacity RSS were unmeasured. Fewer instructions on the short
+workload did not establish a repeatable capacity gain. Keep the original.
