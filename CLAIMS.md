@@ -14,6 +14,32 @@ by Git blob follow.
 | [Matrix tests](affinity/lib_tests.blood) | `3f3009a4c23b43b4848003ecf40f0b38b577555c` |
 | [Embedding tests](affinity/embedding_tests.blood) | `b0f2516234f9fe4c94b2a59e7c948e0eb7b420e7` |
 
+## Observed · Projection refusal in Fibril's optional worker
+
+The [worker](https://github.com/phren0logy/blood-fibril/blob/b785d981c4c8328d83a486d8376655d16d6a34eb/lab/worker/main.blood)
+must return no ranked rows when the projection digest fails. On 2026-12-29
+on beefmarchy, the [process test](lab/worker_tests.blood) passed with
+Fibril b785d98 and both its Affinity pin 7acff29 and candidate 056ca9a.
+The candidate lock changed only Affinity's revision and content hash.
+Both workers exited with a nonzero code, empty stdout and only
+`blood failure: affinity.AssetError` on stderr. All three invented
+files remained byte-identical. The [loader](affinity/cpu.blood)
+checks the 524,376-byte projection before parsing any tensors.
+The [unit test](affinity/cpu_tests.blood) checks the specific
+`WrongDense` variant. This process check ends before inference.
+Fibril owns clearing visible results and handling lexical retry.
+
+To repeat with Blood 0.0.26 on Linux, build the
+[optional worker](https://github.com/phren0logy/blood-fibril/blob/b785d981c4c8328d83a486d8376655d16d6a34eb/lab/README.md#blood-worker)
+with `--opt 1 --symbols`. Use a separate disposable lab copy for the
+candidate, replacing only the Affinity revision and running `blood pkg lock`
+before frozen fetch. In a disposable Affinity checkout, copy
+`lab/worker_tests.blood` into `workflow/` and add `test_caps: [.Fs]`
+to `workflow/package.blood`. For each trusted executable, set
+`AFFINITY_TEST_WORKER` to its absolute path and run
+`BLOOD_NO_VERDICT_CACHE=1 blood test --engine native -k 'worker refuses'`.
+The child gets a fresh temporary home and a five-second deadline.
+
 ## Proved · Document punctuation predicate
 
 On 2026-12-29 on beefmarchy, Blood Oath 0.7.4 proved and replayed

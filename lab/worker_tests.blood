@@ -1,0 +1,37 @@
+namespace workflow
+
+// Opt-in only. Use an explicitly supplied worker in a disposable checkout.
+test "worker refuses corrupt projection without a protocol reply" {
+    provide { std.sys.Host } {
+        let worker = std.sys.Env.var("AFFINITY_TEST_WORKER") ?? ""
+        assert worker.starts_with("/")
+        let dir = std.r#test.TempDir.with_prefix("affinity-refusal")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let home = dir.path()
+        let root = "$home/.cache/blood-affinity/7bba8e7cf2075dec747fa8557f41eb90e70361ed"
+        std.sys.Fs.make_dir_all("$root/1_Dense")?
+        std.sys.write_text("$root/tokenizer.json", "{}")?
+        std.sys.write_text("$root/model.safetensors", "invented")?
+        let path = "$root/1_Dense/model.safetensors"
+        let corrupt: Vec<u8> = Vec.filled(524376, 0)
+        std.sys.Fs.write(path, corrupt)?
+        let cmd = std.sys.command(worker)
+        cmd.cwd = home.clone()
+        cmd.env = .Some(["HOME=$home"])
+        cmd.timeout_ns = 5000000000
+        let child = std.sys.spawn_io(cmd, std.sys.SpawnOptions.piped())?
+        defer std.sys.IoChild.abort(move child)
+        child.write_all(std.bytes.of_str("cobalt lighthouse\np7 invented buoy\n"))?
+        child.close_stdin()
+        let out = std.bytes.Bytes.new()
+        let err = std.bytes.Bytes.new()
+        assert child.read_stdout_some(mut out)? == 0
+        while child.read_stderr_some(mut err)? > 0 { assert err.len() <= 4096 }
+        let .Some(.Code { code }) = child.wait_within(5000000000)? else { assert false; return }
+        assert code != 0
+        assert err.to_str()?.trim() == "blood failure: affinity.AssetError"
+        assert std.sys.Fs.read(path)? == corrupt
+        assert std.sys.Fs.read_text("$root/tokenizer.json")? == "{}"
+        assert std.sys.Fs.read_text("$root/model.safetensors")? == "invented"
+    }
+}
