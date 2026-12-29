@@ -38,8 +38,8 @@ priv fn packed_dot(packed: [simd<f64,4>], weights: [f32]) -> simd<f64,4> {
 }
 
 // The output count has already passed check_buffers. Only scratch is optional.
-priv fn can_pack(width: u64, channels: u64, count: u64, limit: u64) -> bool {
-    width >= 128 && width + channels <= (limit - count * 4) / 32
+priv fn can_pack(width: u64, channels: u64, count: u64, limit: u64, chunks: u64 = 1) -> bool {
+    width >= 128 && width + channels <= (limit - count * 4) / 32 / chunks
 }
 
 priv fn dense(input: Matrix, weights: Matrix, limit: u64) -> Matrix needs { std.tasks.Tasks } fails { MatrixError } {

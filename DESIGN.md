@@ -512,9 +512,18 @@ reduction took substantial time at 512 rows, so split independent query
 rows across the caller's existing task pool. Below 64 rows, stay serial.
 Otherwise divide rows into at most eight contiguous chunks, limited by
 the remaining scratch budget after reserving output. A single score row
-still suffices for serial execution. At 4096 positions eight F64 score
-rows need 256 KiB alongside 32 MiB of output. The cap bounds temporary
-storage independently of the caller's worker count.
+still suffices for serial execution. At 4096 positions eight scalar F64
+score rows need 256 KiB alongside 32 MiB of output.
+
+After fixing that partition, score four consecutive query heads together
+only when they share a key head, the group is exactly four and width is
+at least 128. Each lane of the dense kernel's `packed_dot` processes one
+head in ascending feature order. Each chunk reuses four F64 query heads
+and four score rows, or 32 × (width + positions) bytes. If the remaining
+budget cannot cover every chunk, keep scalar scoring. At width 256 and
+4096 positions the eight packed chunks require 1,088 KiB in total.
+Both paths use the same softmax and value reductions. The cap bounds
+temporary storage independently of the caller's worker count.
 
 [Modest timings](CLAIMS.md#observed--parallel-attention) support this change.
 The [four-worker capacity sample](CLAIMS.md#observed-and-projected--parallel-attention-at-capacity)

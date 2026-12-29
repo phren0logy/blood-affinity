@@ -875,3 +875,41 @@ This reproduces a gap of comparable size on identical synthetic data.
 It does not apportion the historical timing difference exactly or measure
 a worker speedup. Fibril's acf8e09 predates the helper. Its pin, deadline
 and fallback stay unchanged.
+
+## Observed · Four query heads sharing a key head
+
+The [native tests](affinity/parallel_attention_tests.blood) compare every
+output bit with scalar scoring on 67 irregular rows, eight query heads,
+two key/value heads, width 128 and 17 value channels per head. They also
+cover widths 127 and 129 on five rows, cancellation, exact minimum refusal
+and the packing threshold ±1 byte. The scalar and packed cases use the
+same F64 feature order. A separate hand-derived cancellation check gives
+[1, 2, 3, 4] in both native and VM runs. Rotating the four computed lanes
+by one in a disposable build failed the intended bit assertions in both.
+
+The VM cannot host the task pool. The checked-in pure test compares the
+last two query rows against all 67 keys. A single full VM test exhausted
+its step budget. A disposable split of the same pure comparison into
+34 tests, starting at every even row with at most two output rows each,
+passed all 67 rows. These are fixture checks, not general numerical proof.
+
+On the shared i7-13700K, [synthetic capacity](lab/attention_timing.blood)
+used Blood 0.0.26 O1 with symbols, nice 19, four workers on CPUs 4, 6, 8
+and 10. Both builds checked every coordinate against the analytic result.
+The uninstrumented 5224001 baseline and packed candidate ran in alternating
+pair order with a 35-second limit per process.
+
+| Order | Baseline seconds | Packed seconds | Packed / baseline |
+| --- | ---: | ---: | ---: |
+| Baseline first | 7.325 | 4.131 | 0.564 |
+| Packed first | 7.262 | 4.174 | 0.575 |
+
+Combined elapsed time fell 43.1%. Logical scratch across eight chunks
+grew from 256 to 1,088 KiB. One separate Blood profile per build over
+64 through 512 rows counted 11.754 versus 6.878 billion instructions,
+60 versus 92 allocations and peak process RSS of 12.7 versus 12.6 MiB.
+Cumulative allocation bytes, capacity RSS and retained model data were
+not measured. The O1 synthetic and plain document builds both inlined
+the dot and value loads. The document build retained a call per group
+to shared_scores. Only the synthetic entry ran. This evidence supports
+the private optimization but leaves the distinct-document deadline open.

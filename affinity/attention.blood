@@ -74,13 +74,15 @@ priv fn full_attention(q: Matrix, k: Matrix, v: Matrix, width: u64, limit: u64) 
     let out_width = element_count(v.width(), group) ?? { fail .ByteOverflow }
     let count = element_count(q.rows(), out_width) ?? { fail .ByteOverflow }
     let chunks = attention_chunks(q.rows(), count, limit)?
+    // Keep the scalar partition. Each packed chunk needs four score rows and four queries.
+    let pack = group == 4 && can_pack(width,q.rows(),count,limit,chunks)
     let output: Vec<f32> = Vec.filled(count,0.0)
     if chunks == 1 {
-        attention_rows(q,k,v,width,0,mut output)
+        attention_rows(q,k,v,width,pack,0,mut output)
     } else {
         let rows = (q.rows() + chunks - 1) / chunks
         std.tasks.par_for_chunks_mut(mut output, rows*out_width) { index, mut chunk =>
-            attention_rows(q,k,v,width,index*rows,mut chunk)
+            attention_rows(q,k,v,width,pack,index*rows,mut chunk)
         }
     }
     Matrix.from_vec(q.rows(), out_width, move output, limit)?
@@ -92,32 +94,58 @@ priv fn four_values(x: [f32], c: u64) -> simd<f64,4> {
     std.simd.f64x4.from_array([x[c].to_f64(), x[c+1].to_f64(), x[c+2].to_f64(), x[c+3].to_f64()])
 }
 
+// One lane per consecutive query head. Keep the feature order of dot_product.
+priv fn shared_scores(row: [f32], k: Matrix, key_start: u64, scale: f64, mut packed: [simd<f64,4>], mut buffer: [f64]) {
+    let width = packed.len()
+    for d in 0..width {
+        packed[d] = std.simd.f64x4.from_array([row[d].to_f64(),row[d+width].to_f64(),
+            row[d+2*width].to_f64(),row[d+3*width].to_f64()])
+    }
+    for j in 0..k.rows() {
+        let key = row_slice(k,j)
+        let dots = packed_dot(packed,key[key_start..key_start+width]).to_array()
+        for h in 0..4 { buffer[h*k.rows()+j] = dots[h]*scale }
+    }
+}
+
 // Inputs have equal row counts and each destination spans whole query rows.
-priv fn attention_rows(q: Matrix, k: Matrix, v: Matrix, width: u64, first: u64, mut output: [f32]) {
+priv fn attention_rows(q: Matrix, k: Matrix, v: Matrix, width: u64, pack: bool, first: u64, mut output: [f32]) {
     let group = q.width() / k.width()
     let value_width = v.width() / (k.width() / width)
-    let scores: Vec<f64> = Vec.filled(q.rows(), 0.0)
+    let lanes: u64 = if pack { 4 } else { 1 }
+    let buffer: Vec<f64> = Vec.filled(q.rows()*lanes, 0.0)
+    let packed = Vec.filled(if pack { width } else { 0 },std.simd.f64x4.splat(0.0))
     let at: u64 = 0
     let scale = 1.0 / width.to_f64().sqrt()
     for i in first..first + output.len() / (v.width()*group) {
         let row = row_slice(q, i)
         for head in 0..(q.width() / width) {
             let start = head * width
-            let query = row[start..start + width]
             let key_start = (head / group) * width
+            let lane = head % lanes
+            if pack && lane == 0 {
+                shared_scores(row[start..start+4*width],k,key_start,scale,mut packed,mut buffer)
+            }
+            let offset = lane*k.rows()
             let peak = std.f64.NEG_INFINITY
-            for j in 0..k.rows() {
-                let key = row_slice(k, j)
-                let score = dot_product(query, key[key_start..key_start + width]) * scale
-                peak = peak.max(score)
-                scores[j] = score
+            if pack {
+                for score in buffer[offset..offset+k.rows()] { peak = peak.max(score) }
+            } else {
+                let query = row[start..start + width]
+                for j in 0..k.rows() {
+                    let key = row_slice(k, j)
+                    let score = dot_product(query, key[key_start..key_start + width]) * scale
+                    peak = peak.max(score)
+                    buffer[j] = score
+                }
             }
             let sum: f64 = 0.0
-            for j in 0..scores.len() {
-                let weight = (scores[j] - peak).exp()
-                scores[j] = weight
+            for j in 0..k.rows() {
+                let weight = (buffer[offset+j] - peak).exp()
+                buffer[offset+j] = weight
                 sum += weight
             }
+            let scores = buffer[offset..offset+k.rows()]
             let value_start = (head / group) * value_width
             // Adjacent channels share each row lookup. Each lane still visits tokens in order.
             let c = value_start

@@ -80,3 +80,75 @@ test "attention bounds chunks by rows and remaining score storage" {
     }
     assert attention_chunks(4096,4096*2048,ENCODE_BYTES)? == 8
 }
+
+test "four shared queries preserve scalar bits across packing thresholds" {
+    provide { std.tasks.PoolTasks } {
+        for width in [127u64,128,129] {
+            let n: u64 = if width == 128 { 67 } else { 5 }
+            let q = irregular(n,8*width,7,101)?
+            let k = irregular(n,2*width,13,103)?
+            let v = irregular(n,34,17,211)?
+            // Losing the small middle product by reassociation changes the logits.
+            for i in 0..n*8 {
+                q.values[i*width] = 1152921504606846976.0
+                q.values[i*width+1] = 9.0
+                q.values[i*width+2] = -1152921504606846976.0
+            }
+            for i in 0..n*2 {
+                k.values[i*width] = 1.0
+                k.values[i*width+1] = (i%3).to_f32()
+                k.values[i*width+2] = 1.0
+            }
+            let bytes = n*8*17*4
+            let minimum = bytes+n*8
+            assert (try full_attention(q,k,v,width,minimum-1)) is .Err(.OverBudget)
+            let scalar = full_attention(q,k,v,width,minimum)?
+            let chunks = attention_chunks(n,n*8*17,minimum+1000000)?
+            let threshold = bytes+chunks*32*(width+n)
+            for limit in [threshold-1,threshold,threshold+1] {
+                let result = full_attention(q,k,v,width,limit)?
+                for i in 0..n*8*17 {
+                    assert result.values()[i].to_bits() == scalar.values()[i].to_bits()
+                }
+            }
+            for head in 1..8 {
+                assert scalar.values()[head*17] != scalar.values()[(head-1)*17]
+            }
+        }
+    }
+}
+
+test "four shared query lanes match scalar rows without a scheduler" {
+    let q = irregular(67,1024,7,101)?
+    let k = irregular(67,256,13,103)?
+    let v = irregular(67,34,17,211)?
+    let expected: Vec<f32> = Vec.filled(2*136,0.0)
+    let actual: Vec<f32> = Vec.filled(2*136,0.0)
+    attention_rows(q,k,v,128,false,65,mut expected)
+    attention_rows(q,k,v,128,true,65,mut actual)
+    for i in 0..actual.len() { assert actual[i].to_bits() == expected[i].to_bits() }
+}
+
+test "packed score scratch and cancellation respect exact thresholds" {
+    let count: u64 = 67*8*17
+    for width in [127u64,128,129] {
+        let limit = count*4 + 8*32*(67+width)
+        assert !can_pack(width,67,count,limit-1,8)
+        assert can_pack(width,67,count,limit,8) == (width >= 128)
+        assert can_pack(width,67,count,limit+1,8) == (width >= 128)
+    }
+    // The middle term rounds away at 2^60. Moving the cancellation
+    // ahead of it would incorrectly add 9 to each distinct last term.
+    let row: Vec<f32> = Vec.filled(512,0.0)
+    for h in 0..4 {
+        row[h*128] = 1152921504606846976.0
+        row[h*128+1] = 9.0
+        row[h*128+2] = -1152921504606846976.0
+        row[h*128+127] = (h+1).to_f32()
+    }
+    let k = Matrix.from_vec(1,128,Vec.filled(128,1.0),512)?
+    let packed = Vec.filled(128,std.simd.f64x4.splat(0.0))
+    let scores: Vec<f64> = Vec.filled(4,0.0)
+    shared_scores(row,k,0,1.0,mut packed,mut scores)
+    assert scores == [1.0,2.0,3.0,4.0]
+}
