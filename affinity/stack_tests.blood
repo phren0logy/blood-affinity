@@ -170,3 +170,33 @@ test "twelve serialized layers agree with independent scalar residuals and retai
         assert doc.matrix().row(1)? == query.matrix().row(2)?
     }
 }
+
+test "CPU retry after a late zero projection keeps only the new document rows" {
+    provide { std.tasks.PoolTasks } {
+        // One scalar per token, including the two fixed role IDs. With no
+        // layers and a unit projection, normalization preserves just the sign.
+        let table: Vec<f32> = Vec.filled(248079, 0.0)
+        table[248077] = 1.0
+        table[248078] = -1.0
+        table[64] = 1.0  // a
+        table[65] = -1.0 // b
+        let file = ToyFile { specs: [], payload: std.bytes.Bytes.new() }
+        file.add_weight("language_model.embed_tokens.weight", [248079,1], table)
+        let stack = Stack {
+            base: open_toy(move file)?, layers: [],
+            gain: Matrix.from_vec(1,1,[0.0],4)?,
+            projection: Matrix.from_vec(1,1,[1.0],4)?
+        }
+        let model = LateCpu { stack: move stack, tokenizer: tiny_late()? }
+        let first = model.encode(.Query, "a")?
+        // The marker and a project successfully before c produces zero.
+        assert try { let _ = model.encode(.Document, "ac")?; false }
+            catch { ProjectionError.ZeroProjection => true, _ => ? }
+        let next = model.encode(.Document, "!ba")?
+        assert next.metadata().role is .Document && next.metadata().positions == [0,2,3]
+        let document: Vec<f32> = [-1.0,-1.0,1.0]
+        let query: Vec<f32> = [1.0,1.0]
+        assert next.matrix().values() == document.view_of()
+        assert first.matrix().values() == query.view_of()
+    }
+}

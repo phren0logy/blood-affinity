@@ -12,7 +12,7 @@ test "CPU loader rejects missing or corrupt assets before parsing" {
     assert !matches_asset(std.bytes.of_str("abd"),3,digest)
 }
 
-test "CPU rejects unsupported text before model lookup and stays reusable" {
+test "CPU rejects unsupported text before model lookup" {
     provide { std.tasks.PoolTasks } {
         let model = LateCpu { stack: toy_stack(1,0.0,1.0)?, tokenizer: tiny_late()? }
         assert try { let _ = model.encode(.Query,"")?; false } catch { TokenError.EmptyInput => true, _ => ? }

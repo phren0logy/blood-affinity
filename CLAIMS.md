@@ -40,6 +40,19 @@ to `workflow/package.blood`. For each trusted executable, set
 `BLOOD_NO_VERDICT_CACHE=1 blood test --engine native -k 'worker refuses'`.
 The child gets a fresh temporary home and a five-second deadline.
 
+## Observed · Reusing an encoder after partial projection
+
+On Linux with native Blood 0.0.26, the [CPU retry test](affinity/stack_tests.blood)
+at test blob `cec6730a4e75139e386c9aaf8e1459ffbe6b6d8f` called
+`LateCpu.encode` three times on one invented encoder. A single scalar
+per token, no attention layers and a unit projection make each nonzero
+output the sign of its input. Query `a` returned `[1, 1]`. Document `ac`
+failed with `ZeroProjection` on the final token after two nonzero rows.
+Document `!ba` then returned exactly `[-1, -1, 1]` at positions
+`[0, 2, 3]`, and the original query still held `[1, 1]`.
+This checks an in-process retry. Fibril starts a separate worker for
+each request. No trained model or process cancellation is involved here.
+
 ## Proved · Document punctuation predicate
 
 On 2026-12-29 on beefmarchy, Blood Oath 0.7.4 proved and replayed
