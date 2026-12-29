@@ -611,3 +611,28 @@ The reduction uses the same output and score buffers. Doubling token
 count still quadruples the number of query/key pairs. This experiment
 does not attribute the full-document timeout to a specific call or
 establish latency at 4096 tokens. No model was run for this change.
+
+## Observed and projected · Attention at 4096 positions
+
+One [capacity call](lab/attention_timing.blood) (blob `56761804`) on
+2f8d961 used Blood 0.0.26, O1 and one thread on the shared i7-13700K.
+Use the disposable build above with the profile entry's capabilities
+(including Env for arguments), then `nice -n 19 timeout 100 ./candidate capacity`.
+The host was quiet at launch. Desktop test builds overlapped part of the
+call. The timer covers the attention kernel including its output allocation
+and validation. It excludes synthetic input creation and the independent
+output check. All 4096 × 2048 outputs matched the signed tanh(1) expectation.
+
+**Measured** one call took 53.334237761 seconds. **Projected** six calls
+at this rate take 320.005 seconds for a single full document. This uses
+the [stack's alternating layers](affinity/stack.blood). It excludes loading,
+projections, recurrence, feed-forward work, other inputs and ranking.
+It is a planning estimate from one sample, neither a lower bound nor
+an end-to-end timing. No inference was run.
+
+Fibril's 180-second total worker deadline leaves less than 30 seconds
+per full-attention call after allowing for the rest of the request.
+Avidity reported a tokenizer-only witness on Affinity f964c39 with two
+4096-position documents and a 1005-position query inside 4096 wire bytes.
+That pin predates the four-lane kernel. The wire cap alone cannot guarantee
+a timely result. Keep timeout and lexical fallback in the caller.

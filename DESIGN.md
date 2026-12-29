@@ -495,3 +495,15 @@ could fit before buffers. It needs separate accuracy thresholds and
 measurements. The loader also needs ranged access and support for
 16 query versus 32 value heads. First compare the [one-row projection](lab/gpu_tests.blood)
 at width 4096 against its CPU result with the existing F32 threshold.
+
+### Full-document CPU decision
+
+The [4096-position probe](CLAIMS.md#observed-and-projected--attention-at-4096-positions)
+puts full attention alone over the optional worker's time budget at the
+observed rate. Defer another full-model attempt. Each of eight heads
+scores every token pair across 256 features and then reduces the same
+pairs across 256 value channels. The value loop revisits rows at a
+512-float stride for each four-channel group. This is a candidate for
+improving locality. The timing covers both stages together and cannot
+identify their individual shares. Compare them separately before changing
+the kernel again. Keep request deadlines and fallback outside Affinity.

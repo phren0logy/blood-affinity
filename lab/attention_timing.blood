@@ -3,7 +3,12 @@ namespace affinity
 // Standalone synthetic timing entry. No weights, tokenizer or scheduler.
 pub fn main() fails { MatrixError } {
     provide { std.sys.Host } {
-        for n in [64u64,128,256,512] {
+        let args = std.os.args()
+        let sizes: Vec<u64> = if args.is_empty() { [64,128,256,512] } else {
+            assert args.len() == 1 && args[0] == "capacity"
+            [4096]
+        }
+        for n in sizes {
             // Equal numbers of positive and negative rows. Scaled dot products
             // are +/-1 because 256 * (1/4)^2 / sqrt(256) = 1.
             let q = Matrix.from_vec(n,2048,Vec.from_fn(n*2048) { i =>
@@ -30,6 +35,10 @@ pub fn main() fails { MatrixError } {
                 }
             }
             std.sys.Stdio.eprintln("tokens=$n attention_ns=$elapsed")
+            if n == 4096 {
+                // Six of the twelve layers run full attention, sequentially.
+                std.sys.Stdio.eprintln("projected_six_calls_ns=${elapsed*6}")
+            }
         }
     }
 }
