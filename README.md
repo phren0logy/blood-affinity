@@ -71,6 +71,9 @@ rejects the whole request on clipping. The caller sets the [task budget](CLAIMS.
 See the [embedding contract](DESIGN.md#embedding-contract-v1),
 [claims and measurements](CLAIMS.md) and [project instructions](AGENTS.md).
 
+See [outstanding work](DESIGN.md#outstanding-work) for the planned
+cross-encoder reranker and how it relates to Avidity’s existing MaxSim path.
+
 ## License
 
 [MIT](LICENSE) © 2026 Andrew Nanton. The [Blood skill](.agents/skills/blood/LICENSE)

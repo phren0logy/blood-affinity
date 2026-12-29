@@ -17,10 +17,15 @@ Avidity ranks the candidate pool before applying the display limit. It can
 score token vectors from Affinity or another compatible producer. Lexical
 search works without a model or an Affinity dependency.
 
-If we add a cross-encoder, Affinity will return a model score for each
-query–passage pair it receives. Avidity will decide which pairs to score,
-how to combine those scores with other signals and how to order the results.
-Cross-encoder inference and hybrid score fusion are future work.
+### Outstanding work
+
+- [ ] Implement a cross-encoder reranker. Affinity will score each supplied
+  query–passage pair with a pinned model. Verify token boundaries, clipping,
+  refusal and agreement with independent scores on invented pairs. Avidity
+  owns candidate selection and ordering. Compare relevance, latency and
+  memory against its existing MaxSim reranker before enabling this path.
+- [ ] Evaluate score fusion in Avidity separately. Keep lexical search
+  available without any model.
 
 ## Embedding contract v1
 
@@ -518,9 +523,29 @@ The [pinned 9B configuration](https://huggingface.co/perplexity-ai/pplx-embed-v2
 and the 0.6B layout imply 7,937,208,832 text and projection parameters.
 F32 at 29.6 GiB exceeds 24,564 MiB. Sixteen-bit storage at 14.8 GiB
 could fit before buffers. It needs separate accuracy thresholds and
-measurements. The loader also needs ranged access and support for
-16 query versus 32 value heads. First compare the [one-row projection](lab/gpu_tests.blood)
-at width 4096 against its CPU result with the existing F32 threshold.
+measurements. The [ranged CPU lab](lab/nine.blood) handles 16 query/key
+heads and 32 value heads. The public LateCpu loader stays pinned to 0.6B.
+
+### Replaying the 9B loader probe
+
+Use a fresh disposable checkout with Blood 0.0.26 and a filesystem with
+sparse file support. Copy the three lab/nine*.blood files into affinity/.
+Supply the first 89,672 bytes of the pinned base file as nine.header in
+the root. Run `blood test -k "pinned nine" --engine native --timeout 120`
+once. The test creates sparse.fixture exclusively. Keep the fixture out of
+backups and remove it after the test. Allow memory for one raw layer and
+its decoded weights. Confirm free space and these checks before fetching
+the pinned model. Never substitute weights or modify a live cache entry.
+
+For the real run supply model.safetensors and 1_Dense/model.safetensors
+in the private cache under ~/.cache/blood-affinity/ followed by the full
+9B revision. Keep both files immutable throughout the run. Build with
+`blood build affinity.main --opt 1 -o nine` and run `BLOOD_THREADS=4 ./nine`
+with an external deadline. The [entry](lab/nine_main.blood) expects no
+arguments and checks both SHA-256 digests before inference. Exit 2 rejects
+usage, 3 rejects projection bytes and 4 rejects a failed base or encoder
+check. Treat any failure or timeout as inconclusive. This is a four-token
+document probe with fixed IDs, no text API or mixed-model scoring.
 
 ### Full-document CPU decision
 

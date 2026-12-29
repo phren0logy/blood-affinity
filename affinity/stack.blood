@@ -32,42 +32,42 @@ priv fn weight(t: Tensors, name: str, rank: u64, limit: u64) -> Matrix fails { T
     Matrix.from_vec(rows, width, move values, limit)?
 }
 
-priv fn read_layer(stack: Source, i: u64, limit: u64) -> Layer fails { TensorError, MatrixError } {
+priv fn read_layer(base: Tensors, i: u64, rotary: u64, delta_layer: bool, limit: u64) -> Layer fails { TensorError, MatrixError } {
     let layer = "language_model.layers.$i"
-    let pre = weight(stack.base, "$layer.input_layernorm.weight", 1, limit)?
+    let pre = weight(base, "$layer.input_layernorm.weight", 1, limit)?
     let mlp = Mlp {
-        post: weight(stack.base, "$layer.post_attention_layernorm.weight", 1, limit)?,
-        gate: weight(stack.base, "$layer.mlp.gate_proj.weight", 2, limit)?,
-        up: weight(stack.base, "$layer.mlp.up_proj.weight", 2, limit)?,
-        down: weight(stack.base, "$layer.mlp.down_proj.weight", 2, limit)?
+        post: weight(base, "$layer.post_attention_layernorm.weight", 1, limit)?,
+        gate: weight(base, "$layer.mlp.gate_proj.weight", 2, limit)?,
+        up: weight(base, "$layer.mlp.up_proj.weight", 2, limit)?,
+        down: weight(base, "$layer.mlp.down_proj.weight", 2, limit)?
     }
-    if i % 2 == 0 {
+    if delta_layer {
         let a = "$layer.linear_attn"
         let delta = DeltaLayer {
             pre: move pre, mlp: move mlp,
             input: DeltaInput {
-                qkv: weight(stack.base, "$a.in_proj_qkv.weight", 2, limit)?,
-                convolution: weight(stack.base, "$a.conv1d.weight", 3, limit)?,
-                a: weight(stack.base, "$a.in_proj_a.weight", 2, limit)?,
-                b: weight(stack.base, "$a.in_proj_b.weight", 2, limit)?,
-                log_rate: weight(stack.base, "$a.A_log", 1, limit)?,
-                bias: weight(stack.base, "$a.dt_bias", 1, limit)?
+                qkv: weight(base, "$a.in_proj_qkv.weight", 2, limit)?,
+                convolution: weight(base, "$a.conv1d.weight", 3, limit)?,
+                a: weight(base, "$a.in_proj_a.weight", 2, limit)?,
+                b: weight(base, "$a.in_proj_b.weight", 2, limit)?,
+                log_rate: weight(base, "$a.A_log", 1, limit)?,
+                bias: weight(base, "$a.dt_bias", 1, limit)?
             },
-            z: weight(stack.base, "$a.in_proj_z.weight", 2, limit)?,
-            gain: weight(stack.base, "$a.norm.weight", 1, limit)?,
-            output: weight(stack.base, "$a.out_proj.weight", 2, limit)?
+            z: weight(base, "$a.in_proj_z.weight", 2, limit)?,
+            gain: weight(base, "$a.norm.weight", 1, limit)?,
+            output: weight(base, "$a.out_proj.weight", 2, limit)?
         }
         return .Delta(move delta)
     }
     let a = "$layer.self_attn"
     let full = FullLayer {
-        pre: move pre, mlp: move mlp, rotary_width: stack.rotary,
-        query_gate: weight(stack.base, "$a.q_proj.weight", 2, limit)?,
-        key: weight(stack.base, "$a.k_proj.weight", 2, limit)?,
-        value: weight(stack.base, "$a.v_proj.weight", 2, limit)?,
-        query_norm: weight(stack.base, "$a.q_norm.weight", 1, limit)?,
-        key_norm: weight(stack.base, "$a.k_norm.weight", 1, limit)?,
-        output: weight(stack.base, "$a.o_proj.weight", 2, limit)?
+        pre: move pre, mlp: move mlp, rotary_width: rotary,
+        query_gate: weight(base, "$a.q_proj.weight", 2, limit)?,
+        key: weight(base, "$a.k_proj.weight", 2, limit)?,
+        value: weight(base, "$a.v_proj.weight", 2, limit)?,
+        query_norm: weight(base, "$a.q_norm.weight", 1, limit)?,
+        key_norm: weight(base, "$a.k_norm.weight", 1, limit)?,
+        output: weight(base, "$a.o_proj.weight", 2, limit)?
     }
     .Full(move full)
 }
@@ -83,7 +83,7 @@ priv struct Stack {
 
 priv fn prepare(move source: Source, limit: u64) -> Stack fails { TensorError, MatrixError } {
     let layers: Vec<Layer> = []
-    for i in 0..source.layers { layers.push(read_layer(source,i,limit)?) }
+    for i in 0..source.layers { layers.push(read_layer(source.base,i,source.rotary,i%2 == 0,limit)?) }
     let gain = weight(source.base,"language_model.norm.weight",1,limit)?
     let projection = weight(source.projection,"linear.weight",2,limit)?
     let name = "language_model.embed_tokens.weight"

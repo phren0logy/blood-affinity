@@ -1,0 +1,34 @@
+namespace affinity
+
+test "pinned nine header and sparse ranges" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let raw = std.sys.Fs.read("nine.header")?
+        let spans = nine_header(raw[0..89672])?
+        assert spans.len() == nine_specs().len()
+        assert spans.get("language_model.layers.0.mlp.up_proj.weight")?.end > 4294967296
+        assert (try nine_header(raw[0..89671])) is .Err(.Header)
+        let fd = std.sys.Fs.open("sparse.fixture",.ReadWriteCreateNew)?
+        let result: Option<()> = try sparse_probe(fd,spans)
+        std.sys.Fs.close(move fd)?
+        assert result is .Some(_)
+    }
+}
+
+priv fn sparse_probe(fd: std.os.Fd, spans: Map<str,Entry>) needs { std.sys.Fs, std.r#test.Asserts, std.tasks.Tasks } fails { std.sys.IoError, TensorError, MatrixError, GateError } {
+    let mark: Vec<u8> = [97,98,99]
+    assert std.sys.Fs.write_at(fd,0,mark)? == 3
+    assert file_digest(fd,3)? == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    assert std.sys.Fs.write_at(fd,NINE_BYTES-3,mark)? == 3
+    assert read_part(fd,NINE_BYTES-3,3)? == mark
+    let x = Matrix.from_vec(1,4096,Vec.filled(4096,0.5),16384)?
+    for i in [0u64,31] {
+        let layer = nine_layer(fd,spans,i)?
+        let y = match layer {
+            .Delta(d) => apply_delta(d,x,ENCODE_BYTES)?,
+            .Full(l) => apply_layer(l,x,ENCODE_BYTES)?
+        }
+        assert y.values() == x.values()
+    }
+    assert try { let _ = read_part(fd,NINE_BYTES-3,4)?; false } catch { TensorError.Layout => true, _ => ? }
+    assert try { let _ = read_part(fd,0,201326593)?; false } catch { TensorError.Layout => true, _ => ? }
+}

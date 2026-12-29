@@ -1333,3 +1333,22 @@ also cover malformed lengths, altered bytes, nonfinite and non-unit rows.
 Avidity independently checked the pinned finals and reported MaxSim
 1.8445810323482053. No evaluation labels were used. These two inputs
 do not establish arbitrary Unicode equivalence or ranking quality.
+
+## Sampled · Ranged 9B loader
+
+At model revision e6f9fd05b69356dec68b9b15443d3e963f3d2c09 the
+[loader](lab/nine.blood) checked 759 F32 tensors, their exact names,
+shapes and contiguous spans against the actual 89,672-byte prefix and
+declared 33,570,869,768-byte file size. A [sparse fixture](lab/nine_tests.blood)
+checked reading the last three bytes, rejected a range past EOF and
+exercised layers 0 and 31 with zero weights and a nonzero residual.
+Both returned the input unchanged. The maximum single matrix read
+was 201,326,592 bytes. Total live memory also includes other weights,
+input storage, decoded matrices and temporary allocations.
+
+Blood 0.0.26 native over 7dcfbbc on beefmarchy passed these checks and
+[tests of adjacent grouped value heads](affinity/recurrent_tests.blood).
+The original 0.6B upstream replay passed again with the shared code.
+The [replay instructions](DESIGN.md#replaying-the-9b-loader-probe)
+assume stable local files. This test checks the inventory and execution
+paths with synthetic payloads. It cannot validate learned 9B outputs.
