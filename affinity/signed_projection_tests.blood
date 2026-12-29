@@ -1,5 +1,9 @@
 namespace affinity
 
+priv fn signed_weight(c: u64, j: u64) -> f32 {
+    (((j*29+c*13+j*c*3+5)%103).to_f32()-51.0)/59.0
+}
+
 // signed-v1. Generate X and W separately in row-major order.
 priv fn signed_projection(middle: [f32]) -> Embedding fails { MatrixError, EmbeddingError, ProjectionError } {
     let x = Matrix.from_vec(3,4093,Vec.from_fn(3*4093) { i =>
@@ -10,9 +14,7 @@ priv fn signed_projection(middle: [f32]) -> Embedding fails { MatrixError, Embed
         } else { (((j*17+r*31+j*r*7+11)%101).to_f32()-50.0)/53.0 }
     },49116)?
     let w = Matrix.from_vec(127,4093,Vec.from_fn(127*4093) { i =>
-        let c = i/4093
-        let j = i%4093
-        (((j*29+c*13+j*c*3+5)%103).to_f32()-51.0)/59.0
+        signed_weight(i/4093,i%4093)
     },2097152)?
     let info = Metadata {
         role: .Document, positions: [0,1,2], truncated: false,
@@ -53,6 +55,22 @@ priv fn signed_match(candidate: [f32], reference: [f32]) -> bool {
         if (squared-1.0).abs() > 1e-5 { return false }
     }
     true
+}
+
+test "signed projection cancellation depends on f32 reduction order" {
+    let tiny: f32 = 1.0/67108864.0
+    for c in 0..127 {
+        let a = signed_weight(c,0)
+        let b = tiny*signed_weight(c,103)
+        let d = -signed_weight(c,206)
+        let e = -tiny*signed_weight(c,309)
+        // All other products are zero. The small term is below half
+        // an ulp of the first product for every nonzero channel.
+        assert ((a+b)+d)+e == -b
+        assert (a+b)+(d+e) == 0.0
+        // 13*59 + 5 is 51 modulo 103. The next such channel is 162.
+        assert (b == 0.0) == (c == 59)
+    }
 }
 
 test "signed projection rejects exact cancellation but keeps a small residual" {

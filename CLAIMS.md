@@ -1063,7 +1063,41 @@ of weight column 0 within 1e-5 per coordinate, consistent with losing
 the small second term. Comparing against the CPU result rejected the
 matrix. Both neighbors matched, the previous readback failed the control
 and the next valid input passed. A unit-length check alone misses this
-case. Other reduction orders, inputs and devices remain unverified.
+case.
+
+### Sampled · Reduction order and device checks
+
+The [f32 reduction test](affinity/signed_projection_tests.blood) over
+9c324e7 (test blob `d0b2212e`) compares the same four products a, b, c
+and d in each channel. On beefmarchy, Blood 0.0.26 native and VM both
+gave −b for ((a+b)+c)+d, nonzero in 126 channels. (a+b)+(c+d) gave
+zero in all 127. Channel 59 has a zero weight at each selected column.
+These calculations illustrate the effect of rounding. They do not
+identify the instructions executed by a GPU.
+
+On 2026-12-29 the linked hosts used independent Blood 0.0.26 harnesses
+from the same synthetic specification. The f64 CPU baseline matched the
+signed-v1 digest. The CPU rejected all 127 cancelling dots as a zero
+row and retained the positive direction when the last term was omitted.
+
+On Strix, the Radeon 8060S (WebGPU over Vulkan, RADV Mesa 26.3.1,
+O1 host build) returned a finite f32 unit row within 7.46e-9 per
+coordinate of normalized negative column 0. Both neighbors passed
+the 1e-5 checks. The preceding zero-row result failed the changed
+first-row check. Reusing the buffers with negated inputs produced
+the exact negative baseline. No model inputs or timing claims apply.
+
+On the M2 Max (direct Metal, safe math, macOS 27.4, Blood #26b18274
+O1), the finite f32 unit row also matched normalized negative column 0
+within 7.46e-9 per coordinate. The stale result failed, and the baseline,
+neighbors and negated recovery stayed below 7.46e-7 coordinate error and
+8.59e-8 squared-norm error. All five native checks passed. The full Mac
+VM cancellation check exhausted its step budget and remains inconclusive.
+
+Each host ran one device sequence. Both rejected the full cancellation
+result against the CPU reference. The remote checks reproduced the
+fixture independently of Affinity's code. They establish neither general
+GPU equivalence nor how often this occurs with model inputs.
 
 ## Historical · Independent runtime inventory
 
