@@ -412,9 +412,14 @@ Use a disposable checkout with the private model cache. Copy the entry and
 [benchmark](lab/dense_bench.blood) into affinity/. Temporarily set
 `entry: "affinity.main"` and `caps: [.Env,.Fs,.Clock,.Stdio,.Scheduler]` in the affinity
 package. Build with `blood build affinity.main --opt 1 --symbols -o candidate`.
-Use c40f436 with its corresponding entry as baseline. Set BLOOD_THREADS=8. Run the two
-binaries in candidate, baseline, baseline, candidate order. Compare the
-stdout SHA-256 over all 15 final row buffers. Timings go to stderr.
+For the scalar comparison copy the same entry and package capabilities
+to d066906. Omit the kernel benchmark on that revision. Use c40f436 to
+isolate preparation and parallelism from four-row packing. Set
+BLOOD_THREADS=8. The timing entry checks the scalar SHA-256 over all 15
+final row buffers before writing it to stdout. Timings go to stderr.
+The read-to-first-query interval begins immediately before the first
+file read and ends when the first embedding returns. It excludes process
+launch. No worker count, weights or normalization policy enter ranking.
 Run `blood profile --bin ./candidate --runs 1 --warmup 0` for each binary
 and `blood bench -k dense --samples 5 --warmup-ms 150 --min-ms 120` for
 each source. The benchmark uses the compiler's release settings.

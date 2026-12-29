@@ -505,3 +505,29 @@ U+11935 U+11930 and q U+0301 U+08D3 in both roles. It distinguished the
 newer composition and reordering by ID. This establishes conformance on
 the corpus. Upstream tokenizer
 execution and regex category parity remain open.
+
+## Observed · Direct scalar comparison
+
+The [same driver](lab/profile.blood) (blob `1557ee6d`) ran against d066906
+and 3f67b04 on the shared i7-13700K with Blood 0.0.26 (#9278c48e), Clang
+23.1.5, O1 and BLOOD_THREADS=8. One direct process per build, prepared
+first, three warm repeats. A separate Blood profile per build measured peak
+process RSS. Filesystem cache state was uncontrolled.
+
+| Measure | Scalar d066906 | Prepared 3f67b04 |
+| --- | ---: | ---: |
+| Read start through first result | 3628 ms | 3199 ms |
+| Load after reads | 1066 ms | 1744 ms |
+| First encode | 1033 ms | 89 ms |
+| Warm encode | 969–1053 ms | 87–97 ms |
+| Twelve documents | 10726 ms | 1545 ms |
+| Process RSS just after load | 2434461696 bytes | 2032287744 bytes |
+| Peak process RSS | 4117.5 MiB | 4172.2 MiB |
+
+Both runs matched the frozen 15-buffer scalar digest above. Changing its
+first hex digit in a disposable build failed the digest assertion at line
+49 (exit 101). Keep prepared inference for repeated calls. Its extra load
+time and slightly higher peak memory buy lower warm latency and lower
+post-load RSS. A single startup comparison cannot establish a general
+startup advantage. The current scalar branch covers shapes and budgets
+that cannot use the packed kernel. The historical loader stays in Git.
