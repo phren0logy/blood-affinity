@@ -1,13 +1,30 @@
 # Joint query and passage scoring
 
+This scorer reads one question and one passage together and returns a number.
+A higher number means the model prefers that match. Affinity, the library it
+belongs to, runs models on your own processor. This model is separate from the
+one that [turns text into vectors](../README.md#opt-in-cpu-inference). It accepts
+plain ASCII text only and does not rank results.
+
+The [second half](#analytical-fixture) describes a small example with invented
+weights, used to check the arithmetic. It needs no model files.
+
 ## Trained CPU scorer
 
-Use the [pinned MS MARCO MiniLM-L6-v2 checkpoint](https://huggingface.co/cross-encoder/ms-marco-MiniLM-L6-v2/tree/233902d25c440f23af6f7d6e94d2946bac0bee0a).
+Affinity downloads nothing. Get two files yourself from the
+[pinned MS MARCO MiniLM-L6-v2 checkpoint](https://huggingface.co/cross-encoder/ms-marco-MiniLM-L6-v2/tree/233902d25c440f23af6f7d6e94d2946bac0bee0a).
 Supply `model.safetensors` (90,870,598 bytes) and `vocab.txt` (231,508
 bytes) from that revision. The caller owns file access. The library checks
 both SHA-256 pins and the complete tensor inventory. Keep the loaded model
-for repeated calls. With scheduler capability and `std.tasks.PoolTasks`
-in scope, an external Blood caller can use
+for repeated calls. The [README example](../README.md#opt-in-cpu-inference)
+uses a revision that predates MiniLM. For this scorer, use this command
+in your new Blood project instead of the example's `blood pkg add` command.
+
+```sh
+blood pkg add github:phren0logy/blood-affinity@940f96bb1fadf0c79fe906c9f10c094bc8b49812 --path affinity --caps Scheduler
+```
+
+With `.Scheduler` granted and `std.tasks.PoolTasks` in scope, it can use
 
 ```blood
 let scorer = affinity.MiniLm.load(move weights,vocab)?
@@ -16,7 +33,9 @@ let result = scorer.score("Where is the blue key?", "The blue key is in the oak 
 
 `result.logit` is a raw signed F32 score. A higher value indicates stronger
 model preference. It is neither a probability nor a calibrated abstention
-threshold. Avidity owns ordering. Keep failed pairs distinct from zero scores.
+threshold. Avidity, a separate ranking library, handles ordering. Its
+integration with this scorer is still open. Keep failed pairs distinct from
+zero scores.
 
 The uncased WordPiece tokenizer accepts printable ASCII, tab, CR and LF.
 It rejects empty sides, unsupported bytes and the five reserved bracketed

@@ -1,89 +1,185 @@
 # Affinity
 
-Affinity is an experimental [Blood](https://github.com/anomalyco/blood)
-library that turns a query or passage into normalized token vectors in
-process. Its CPU encoder targets [Perplexity Late 0.6B](https://huggingface.co/perplexity-ai/pplx-embed-v2-late-0.6b).
-You can use it without a search index.
+Affinity runs a small language model on your own processor and turns text into
+**vectors**, lists of numbers that represent its meaning. Another program can
+compare the vectors of a question and a passage to judge how well they match.
 
-Fibril’s [optional local worker](https://github.com/phren0logy/blood-fibril/blob/cc1ebce6c465bec93e65bf74725bf502f7d2117b/lab/worker/main.blood)
-encodes authorized passages with Affinity and passes the vectors to Avidity
-for MaxSim ranking. Fibril rechecks access and source revisions before
-display. Word search skips the worker. Affinity itself depends
-on [Blood’s regex package](affinity/package.blood) and can run without
-either project or a GPU. See [how the Blood projects fit together](docs/blood-ecosystem.md).
+It is an experimental library for programmers using
+[Blood](https://github.com/anomalyco/blood), an early-stage programming
+language. Your program supplies the text and model files. Affinity runs
+locally without network access. It does not generate text or rank results.
 
-For a single ASCII query–passage pair, the separate [MiniLM scorer](lab/PAIR.md)
-returns a raw score and a clipping flag. The Fibril worker uses Late 0.6B.
-[Comparing MiniLM against Avidity’s MaxSim ranking](DESIGN.md#outstanding-work)
-remains open.
+It supports one public model for this,
+[Perplexity Late 0.6B](https://huggingface.co/perplexity-ai/pplx-embed-v2-late-0.6b).
+It needs no graphics card.
+
+| To do this | You need |
+| --- | --- |
+| [Check the library](#try-the-embedding-contract) | Blood and a C compiler |
+| [Turn text into vectors](#opt-in-cpu-inference) | Also 2.4 GB of model files. Peak memory was about 4.4 GB in our runs. |
+| [Score one question against one passage](lab/PAIR.md) | A different, 91 MB model. Plain ASCII text only. |
 
 ## Try the embedding contract
 
-From the workspace root with Blood 0.0.26 and a compatible Clang driver, run
+This check needs no model files. Use Blood 0.0.26 and the Clang C compiler,
+version 16 or later. Install Blood from its
+[releases](https://github.com/anomalyco/blood/releases). From the root of this
+repository, run
 
 ```sh
+blood pkg fetch
+git diff --exit-code HEAD -- package.lock
 blood pkg fetch --frozen
 blood test -k 'axes-v1'
 ```
 
-The [fixture](affinity/embedding_tests.blood) checks a query and three
-documents with invented two-component vectors. It preserves signed values,
-roles and gaps in token positions. See the [expected MaxSim scores](DESIGN.md#shared-synthetic-examples)
-for Avidity's side of the handoff. No weights or GPU are needed.
+The first command downloads [Blood's regex package](affinity/package.blood), the
+only dependency. Stop if the second reports a change. The last line should
+report `passed=1 failed=0`.
 
-For the full [verification workflow](workflow/main.blood), run
-`blood run workflow.main -- verify`. It checks the lock, checks both
-packages, runs uncached tests and lints the workspace.
+The [test](affinity/embedding_tests.blood) uses invented vectors with two
+numbers each. It checks that a question and three passages keep their values,
+their role and the position of each token. A **token** is a word or part of a
+word as the model sees it. This checks the format without running a model.
+Avidity, a separate ranking library, checks the same examples from its side.
+See the [expected scores](DESIGN.md#shared-synthetic-examples).
+
+To run every check, use the [workflow](workflow/main.blood). It checks the
+locked dependency and both packages, runs all tests and looks for style problems.
+
+```sh
+blood run workflow.main -- verify
+```
 
 ## Opt-in CPU inference
 
-For a Git dependency, include `.Scheduler` in the executable's `caps` and
-set `caps: [.Scheduler]` on the `Dep` for Affinity. With only the executable
-grant, `blood check` rejects the external caller. Keep these grants in the
-optional inference worker. Supply `std.tasks.PoolTasks` around encoding.
+Affinity never downloads a model. Get these three files yourself from the
+[exact version it supports](https://huggingface.co/perplexity-ai/pplx-embed-v2-late-0.6b/tree/7bba8e7cf2075dec747fa8557f41eb90e70361ed)
+and keep the same folder layout. The [loader](affinity/cpu.blood) checks each
+size and SHA-256 fingerprint and refuses any other file.
 
-The caller reads `model.safetensors`, `1_Dense/model.safetensors` and
-`tokenizer.json` locally. The [loader](affinity/cpu.blood) checks their sizes
-and SHA-256 digests before parsing. Move both weight buffers in base, dense
-order and borrow the tokenizer bytes. Reuse the loaded model.
+| File | Bytes |
+| --- | ---: |
+| `model.safetensors` | 2,377,321,184 |
+| `1_Dense/model.safetensors` | 524,376 |
+| `tokenizer.json` | 19,989,705 |
+
+Create a program in a disposable directory outside this repository.
+
+```sh
+blood new encode_demo
+cd encode_demo
+blood pkg add github:phren0logy/blood-affinity@7acff294a3ef06b8215fa3016859cc94ef1746b0 --path affinity --caps Scheduler
+```
+
+`--caps Scheduler` lets Affinity use several processor threads. Without it,
+`blood check` rejects the program. If your own package lists `caps`, include
+`.Scheduler` there too. Replace the generated `main.blood` with this.
 
 ```blood
-let model = affinity.LateCpu.load(move base, move dense, tokenizer)?
-provide { std.tasks.PoolTasks } {
-    let query = model.encode(.Query, "café")?
-    let passage = model.encode(.Document, "A café nearby.")?
+namespace encode_demo
+
+priv fn show(name: str, e: affinity.Embedding) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("$name ${e.matrix().rows()} rows of ${e.matrix().width()}, truncated ${e.metadata().truncated}\n")?
+}
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio }
+    fails { std.sys.IoError, affinity.AssetError, affinity.TensorError, affinity.TokenError,
+            affinity.MatrixError, affinity.GateError, affinity.EmbeddingError, affinity.ProjectionError } {
+    let args = std.os.args()
+    if args.len() != 1 { return 2 }
+    let dir = args[0]
+    let tokenizer = std.sys.Fs.read("$dir/tokenizer.json")?
+    let dense = std.sys.Fs.read("$dir/1_Dense/model.safetensors")?
+    let base = std.sys.Fs.read("$dir/model.safetensors")?
+    let model = affinity.LateCpu.load(move base, move dense, tokenizer)?
+    provide { std.tasks.PoolTasks } {
+        show("query", model.encode(.Query, "café")?)?
+        show("passage", model.encode(.Document, "A café nearby.")?)?
+    }
+    0
 }
 ```
 
-Pass only [selected text](docs/weftbook.md). Check both results for
-`metadata().truncated` before scoring. The [Fibril worker](https://github.com/phren0logy/blood-fibril/blob/cc1ebce6c465bec93e65bf74725bf502f7d2117b/lab/worker/main.blood#L76-L84)
-rejects the whole request on clipping. The caller sets the [task budget](CLAIMS.md#observed--native-worker-task-budget).
+Build it and give it the folder that holds the model files.
 
-## What the evidence covers
+```sh
+blood build encode_demo.main --opt 1 -o encode-demo
+./encode-demo /absolute/path/to/model-folder
+```
 
-- The [CPU replay](DESIGN.md#pinned-cpu-replay) checks seven additional
-  configuration files. With pinned weights and invented inputs, [independent
-  Blood calculations](CLAIMS.md#observed--independent-passage-vectors)
-  agreed on tested passages. [Upstream F32 replay](CLAIMS.md#sampled--upstream-f32-replay)
-  passed two pinned inputs. [Twelve Unicode examples](lab/tokenizer_tests.blood)
-  also matched upstream content IDs for both roles.
-- Affinity supplies a [synthetic CPU projection](affinity/signed_projection_tests.blood)
-  for a [WebGPU comparison](CLAIMS.md#sampled--webgpu-projection-and-readback). The [9B study](DESIGN.md#bounded-9b-feasibility)
-  includes a [document](CLAIMS.md#sampled--9b-document-replay) and
-  [four-row](CLAIMS.md#sampled--9b-query-replay) and
-  [nine-row](CLAIMS.md#sampled--9b-tile-boundary) queries with streamed layers.
-  The [65-row probe](CLAIMS.md#observed--9b-attention-boundary) exceeded
-  the error limit at layer 32.
-  An [RTX 4090 experiment](CLAIMS.md#observed--persistent-9b-gpu-buffers)
-  reused 16 layers of feed-forward weights across short queries. Retaining
-  all 32 layers exhausted GPU memory.
-  The public encoder remains CPU-only and 0.6B.
-  The [hybrid layer trial](CLAIMS.md#sampled--hybrid-06b-layer-on-rtx-4090)
-  kept attention on CPU and ran seven dense operations on GPU.
-  The [persistent worker trial](CLAIMS.md#sampled--persistent-gpu-worker)
-  checks repeated queries and documents with changing lengths.
+It prints one line for the question and one for the passage. Each gives the
+number of vectors kept, their length of 128, and whether text was cut off.
+Keep the loaded model if you have more text to encode. Loading is the slow part
+for short text.
 
-See the [embedding contract](DESIGN.md#embedding-contract-v1),
+### If it fails
+
+- **`std.sys.IoError`** while reading a file means the program could not read
+  it. Check the folder path, the `1_Dense` subfolder and file permissions.
+- **`affinity.AssetError`** means a model file is missing data, damaged or from
+  another version. Replace it with the exact file. Affinity never substitutes one.
+- **`SpecialToken`** means the text contains a reserved marker, for example
+  `[D]` followed by a space.
+  Pass plain text. Affinity adds the marker for the selected role.
+- **`truncated` is true** when the text was too long and its end was ignored.
+  Check this on both sides before comparing. Use a shorter passage.
+- **It is slow.** One short question took about 0.1 seconds once loaded, using eight
+  threads on one desktop processor. One passage at the 4,096-token limit took
+  [147 seconds](CLAIMS.md#observed--one-full-unicode-document-by-stage) with
+  four threads. Set a time limit in your program.
+
+Pass only [text the user selected](docs/weftbook.md). Treat the vectors as
+private too, since they are made from that text. The caller also sets the
+[number of threads](CLAIMS.md#observed--native-worker-task-budget).
+
+## Where other projects fit
+
+You can use Affinity independently of these two projects.
+
+- [Avidity](https://github.com/phren0logy/blood-avidity) ranks passages. It can
+  compare Affinity's vectors with a method called MaxSim, which adds up the best
+  match for each token of the question.
+- [Fibril](https://github.com/phren0logy/blood-fibril) is a catalogue that tags
+  files and searches notes the user allows. Its optional
+  [Blood model program](https://github.com/phren0logy/blood-fibril/blob/cc1ebce6c465bec93e65bf74725bf502f7d2117b/lab/worker/main.blood)
+  encodes permitted passages with Affinity and ranks them with Avidity. It
+  [rejects the whole request](https://github.com/phren0logy/blood-fibril/blob/cc1ebce6c465bec93e65bf74725bf502f7d2117b/lab/worker/main.blood#L76-L84)
+  if any text is cut off. Fibril checks access and the source file again before
+  showing results. Its ordinary word search does not start a model. For speed,
+  Fibril now recommends a separate Rust program and keeps this one as a reference.
+
+The [MiniLM scorer](lab/PAIR.md) is a separate feature. It reads one question
+and one passage together and returns a score. Fibril does not use it.
+[Comparing it with MaxSim ranking](DESIGN.md#outstanding-work) remains open.
+
+See [how the five Blood projects fit together](docs/blood-ecosystem.md).
+
+## What has been checked
+
+These checks compare numbers with other implementations. They do not show that
+the model finds the right passage for your text.
+
+- **The supported model.** The [CPU replay](DESIGN.md#pinned-cpu-replay) checks
+  seven more configuration files. [Separate calculations in Blood](CLAIMS.md#observed--independent-passage-vectors)
+  agreed on the tested passages. A [comparison with the original code](CLAIMS.md#sampled--upstream-f32-replay)
+  passed for two fixed inputs. [Twelve Unicode examples](lab/tokenizer_tests.blood)
+  split into the same tokens as the original, as questions and as passages.
+- **Graphics card experiments.** These are not part of the library. They cover
+  [one projection step](CLAIMS.md#sampled--webgpu-projection-and-readback) against
+  a [CPU reference](affinity/signed_projection_tests.blood),
+  [seven operations of one layer](CLAIMS.md#sampled--hybrid-06b-layer-on-rtx-4090)
+  and a [program that stays loaded](CLAIMS.md#sampled--persistent-gpu-worker)
+  across texts of different lengths.
+- **A larger 9B model.** This is a [study](DESIGN.md#bounded-9b-feasibility), not
+  a supported option. Checks passed on one [document](CLAIMS.md#sampled--9b-document-replay)
+  and on [four-row](CLAIMS.md#sampled--9b-query-replay) and
+  [nine-row](CLAIMS.md#sampled--9b-tile-boundary) questions. A
+  [65-row question](CLAIMS.md#observed--9b-attention-boundary) exceeded the error
+  limit at layer 32. An [RTX 4090](CLAIMS.md#observed--persistent-9b-gpu-buffers)
+  could keep part of 16 layers in memory. Keeping all 32 ran out.
+
+See the [vector format](DESIGN.md#embedding-contract-v1),
 [claims and measurements](CLAIMS.md) and [project instructions](AGENTS.md).
 
 ## License
