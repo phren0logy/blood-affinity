@@ -20,6 +20,11 @@ for independent uses and planned integrations.
 
 ## Opt-in CPU inference
 
+For a Git dependency, include `.Scheduler` in the executable's `caps` and
+set `caps: [.Scheduler]` on the `Dep` for Affinity. With only the executable
+grant, `blood check` rejects the external caller. Keep these grants in the
+optional inference worker. Supply `std.tasks.PoolTasks` around encoding.
+
 Read the [pinned assets](DESIGN.md#pinned-cpu-replay) locally. Pass the two
 SafeTensors files in base, dense order and borrow the tokenizer JSON bytes.
 
@@ -32,8 +37,7 @@ provide { std.tasks.PoolTasks } {
 ```
 
 Reuse the model. The [loader](affinity/cpu.blood) verifies lengths, SHA-256
-and tensor inventory. It prepares text weights once. Supply `std.tasks.Tasks`
-at the caller and grant the executable `.Scheduler` for PoolTasks. Start
+and tensor inventory. It prepares text weights once. Start
 with `BLOOD_THREADS=8` on a similar desktop. No I/O occurs in the library.
 [Tokenization](DESIGN.md#unicode-input) applies Unicode 9 NFC and rejects
 embedded markers. Rebuild disposable vectors for the new space ID. Check
