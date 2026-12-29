@@ -5,12 +5,17 @@ library that turns a query or passage into normalized token vectors in
 process. Its CPU encoder targets [Perplexity Late 0.6B](https://huggingface.co/perplexity-ai/pplx-embed-v2-late-0.6b).
 You can use it without a search index.
 
-In the [search workflow](docs/blood-ecosystem.md), Fibril supplies authorized
-passages and rechecks access and source revisions before display. Avidity
-retrieves lexical candidates and can rerank them with supplied vectors
-before pagination. Ordinary lexical search needs no model.
-For a trained cross-encoder, [MiniLM](lab/PAIR.md) scores one supplied
-query and passage at a time. Callers choose which pairs to score.
+Fibril’s [optional local worker](https://github.com/phren0logy/blood-fibril/blob/cc1ebce6c465bec93e65bf74725bf502f7d2117b/lab/worker/main.blood)
+encodes authorized passages with Affinity and passes the vectors to Avidity
+for MaxSim ranking. Fibril rechecks access and source revisions before
+display. Word search skips the worker. Affinity itself depends
+on [Blood’s regex package](affinity/package.blood) and can run without
+either project or a GPU. See [how the Blood projects fit together](docs/blood-ecosystem.md).
+
+For a single ASCII query–passage pair, the separate [MiniLM scorer](lab/PAIR.md)
+returns a raw score and a clipping flag. The Fibril worker uses Late 0.6B.
+[Comparing MiniLM against Avidity’s MaxSim ranking](DESIGN.md#outstanding-work)
+remains open.
 
 ## Try the embedding contract
 
@@ -51,7 +56,7 @@ provide { std.tasks.PoolTasks } {
 ```
 
 Pass only [selected text](docs/weftbook.md). Check both results for
-`metadata().truncated` before scoring. The [Fibril worker](https://github.com/phren0logy/blood-fibril/blob/0d8de63fd2d0fcbcaa41994810af4426c14b024e/lab/worker/main.blood)
+`metadata().truncated` before scoring. The [Fibril worker](https://github.com/phren0logy/blood-fibril/blob/cc1ebce6c465bec93e65bf74725bf502f7d2117b/lab/worker/main.blood#L76-L84)
 rejects the whole request on clipping. The caller sets the [task budget](CLAIMS.md#observed--native-worker-task-budget).
 
 ## What the evidence covers
@@ -80,9 +85,6 @@ rejects the whole request on clipping. The caller sets the [task budget](CLAIMS.
 
 See the [embedding contract](DESIGN.md#embedding-contract-v1),
 [claims and measurements](CLAIMS.md) and [project instructions](AGENTS.md).
-
-See [outstanding work](DESIGN.md#outstanding-work) for evaluation against
-Avidity’s existing MaxSim path.
 
 ## License
 
