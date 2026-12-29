@@ -21,10 +21,10 @@ It needs no graphics card.
 
 ## Try the embedding contract
 
-This check needs no model files. Use Blood 0.0.26 and the Clang C compiler,
-version 16 or later. Install Blood from its
-[releases](https://github.com/anomalyco/blood/releases). From the root of this
-repository, run
+This check needs no model files. Install the newest
+[official Blood release](https://github.com/anomalyco/blood/releases),
+including prereleases, as your default and use Clang 16 or later.
+From the root of this repository, run
 
 ```sh
 blood pkg fetch

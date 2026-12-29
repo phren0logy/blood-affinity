@@ -1,7 +1,11 @@
 # Claims and evidence
 
-Blood 0.0.26 (#9278c48e), first-party regex pinned in [package.lock](package.lock). Replay with
-`blood run workflow.main -- verify`. Local source revisions by Git blob follow.
+Use the [current release](AGENTS.md#affinity-workflow) and run
+`blood run workflow.main -- verify`. The unpinned workspace was checked
+on 2026-12-29 with the default Blood 0.0.26 (#9278c48e) and first-party
+regex locked in [package.lock](package.lock). Compiler versions below
+identify the runs that produced the evidence. Local source revisions
+by Git blob follow.
 
 | File | Blob |
 | --- | --- |

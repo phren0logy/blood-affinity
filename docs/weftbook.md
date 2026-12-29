@@ -73,7 +73,10 @@ a caller needs it.
   reads free of writes and report omitted results or conflicts. Send results
   to stdout and diagnostics to stderr. Document nonzero exits for refusal,
   partial work and uncertain outcomes separately from usage errors.
-- Leave the vendored Blood skill unchanged. A project skill grants no access.
+- Follow the [compiler update procedure](../AGENTS.md#affinity-workflow)
+  before work and release. Use the newest official Blood release including
+  prereleases as the unpinned default. Refresh the entire skill from that
+  release without local edits. A project skill grants no access.
   Link this guide, state scope and approval steps, and show tested commands
   including a refusal and recovery. Call the existing interface.
 - For a real MCP client, evaluate `mcp` and `mcp.stdio` first. Enforce

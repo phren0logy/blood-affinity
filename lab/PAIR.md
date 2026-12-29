@@ -63,7 +63,7 @@ relevance scores or public API.
 
 ### Fixture replay
 
-Use a disposable workspace copy with Blood 0.0.26. Copy `lab/pair.blood`
+Use a disposable workspace copy with the latest released Blood. Copy `lab/pair.blood`
 and [its tests](pair_tests.blood) into `affinity/`, then run
 `blood test -k 'pair ' --engine native` followed by
 `blood run workflow.main -- verify`. The tests require native execution

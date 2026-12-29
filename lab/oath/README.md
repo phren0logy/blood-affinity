@@ -12,7 +12,10 @@ extends the first range to include the digit zero (ID 15).
 
 Use [Blood Oath 0.7.4](https://github.com/komplexkonjugat/blood-oath/releases/tag/v0.7.4)
 on x86-64 Linux. Check the reviewed pin before generating fresh evidence.
-Keep the source unchanged until replay finishes. Run in a disposable shell.
+Compare the installed compiler with the embedded compiler and BIR printed
+by Oath. The recorded proof covers BIR 32. If they diverge, keep Blood
+current and record which translation remains unverified. Keep the source
+unchanged until replay finishes. Run in a disposable shell.
 
 ```sh
 set -e
@@ -20,6 +23,7 @@ d=$(mktemp -d /tmp/blood-oath.XXXXXXXX)
 echo "$d"
 ref=lab/oath/policy.blood
 pin=86d0e119cfeca789956247ed161ac81c4c3d0e7042d6f777286c60eb9e60fb2c
+blood --version
 blood-oath --version
 test "$(blood-oath pin "$ref" punctuation --hash-only)" = "$pin"
 blood-oath prove . punctuation --oath "$ref" --expect-oath "$pin" --proof lab/oath/punctuation.proof --out "$d/check.ogp"

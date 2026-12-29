@@ -531,7 +531,7 @@ heads and 32 value heads. The public LateCpu loader stays pinned to 0.6B.
 
 ### Replaying the 9B loader probe
 
-Use a fresh disposable checkout with Blood 0.0.26 and a filesystem with
+Use a fresh disposable checkout with the latest released Blood and a filesystem with
 sparse file support. Copy the three lab/nine*.blood files into affinity/.
 Supply the first 89,672 bytes of the pinned base file as nine.header in
 the root. Run `blood test -k "pinned nine" --engine native --timeout 120`

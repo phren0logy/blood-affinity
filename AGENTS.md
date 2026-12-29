@@ -10,12 +10,12 @@ Encode only supplied inputs. Leave discovery, provenance, authorization,
 frontmatter and promotion to callers. Test refusal without changing sources.
 
 For each change and delegated task, first establish behavior with real callers,
-failure cases and integration checks. Then simplify using the pinned Blood
+failure cases and integration checks. Then simplify using current Blood
 idioms, existing types, packages and ownership. Reverify behavior before
 optimizing. Compare speed and resource use on matched workloads, preserve
 coverage and keep the simpler implementation when gains are small.
 
-Read the [pinned Blood skill](.agents/skills/blood/SKILL.md) and
+Read the [release Blood skill](.agents/skills/blood/SKILL.md) and
 [design handoff](DESIGN.md). Keep the library in-process and CPU-first.
 Avidity owns ranking. Use invented data and disposable fixtures. Keep weights,
 real inputs and large outputs out of Git, normal tests and diagnostics.
@@ -26,9 +26,18 @@ It performs a frozen fetch, check, uncached tests and lint. Affinity ships
 a library. Add build steps for any future binaries. Update [CLAIMS.md](CLAIMS.md)
 when changing guarantees or their evidence.
 
-Start projects with `blood new`. Pin the compiler, commit its complete
-`share/skill` as `.agents/skills/blood/` with the upstream license and extend
-the generated AGENTS.md with the local skill link and these conventions.
+Before work and again before release, check [official Blood releases](https://github.com/anomalyco/blood/releases)
+including prereleases and run `blood update --check`. Install the newest
+published release immediately and make it the default. Check `blood toolchain list`
+and `blood --version` in each workspace. Verify without compiler overrides.
+Keep manifests unpinned and avoid branch snapshots. Document the reason
+and removal condition for any exceptional compiler hold. Keep dependency
+locks and proof evidence. Record incompatible Oath checks as gaps and
+continue with current Blood.
+
+Start projects with `blood new`. Remove generated compiler pins. Commit the
+official release's complete `share/skill` unchanged as `.agents/skills/blood/`
+with its license and extend AGENTS.md with the skill link and these conventions.
 
 ## Shared project guidance
 
@@ -43,8 +52,8 @@ source, skill files and applicable dependency locks.
 
 ### Implementation and dependencies
 
-- Load the pinned Blood skill before planning, reviewing or editing. Prefer
-  the pinned guide when upstream instructions differ. Check `blood guide std`,
+- Load the release Blood skill before planning, reviewing or editing. Prefer
+  the installed release guide when instructions differ. Check `blood guide std`,
   `blood guide packages`, `blood guide style` and `blood guide testing` first.
   Follow `blood guide upgrading` and refresh the skill and license on upgrades.
 - Use idiomatic Blood for implementation, dependencies, fixtures, generators,
