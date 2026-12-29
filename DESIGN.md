@@ -543,11 +543,12 @@ in the private cache under ~/.cache/blood-affinity/ followed by the full
 9B revision. Keep both files immutable throughout the run. Build with
 `blood build affinity.main --opt 1 -o nine` and run `BLOOD_THREADS=4 ./nine`
 with an external deadline. The [entry](lab/nine_main.blood) selects the
-document with no arguments and the query with `./nine query`. Both runs
-check both SHA-256 digests before inference. Exit 2 rejects
+four-token document with no arguments, the four-token query with
+`./nine query` and a nine-token query with `./nine tile-query`.
+Each run checks both SHA-256 digests before inference. Exit 2 rejects
 usage, 3 rejects projection bytes and 4 rejects a failed base or encoder
-check. Treat any failure or timeout as inconclusive. This is a four-token
-probe with fixed IDs, no text API or mixed-model scoring.
+check. Treat any failure or timeout as inconclusive. The probe uses
+fixed IDs and supports neither arbitrary text nor mixed-model scoring.
 
 For the [independent replay](CLAIMS.md#sampled--9b-document-replay), set
 `AFFINITY_NINE_REFERENCE` to the private directory containing the frozen
@@ -555,7 +556,8 @@ manifest and five F32 tensors. The probe checks the manifest digest before
 reading the base weights, then checks each file's size, shape, digest and
 coordinates. Require exit zero and all five comparison records. Leaving the
 variable unset runs the CPU probe alone. Use the [query capture](CLAIMS.md#sampled--9b-query-replay)
-for `query` and the document capture otherwise. Swapping the two must
+for `query`, the [nine-row capture](CLAIMS.md#sampled--9b-tile-boundary)
+for `tile-query` and the document capture for the default. A mismatched capture must
 return 4 before running any layer. No reference data ships with the
 library. The [refusal test](lab/nine_tests.blood) uses in-memory files.
 

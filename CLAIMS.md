@@ -1498,3 +1498,34 @@ reading weights. The RTX lab tested role and position rejection separately.
 These checks apply to the fixed probe. They do not change the public
 embedding contract. The sample establishes no general cross-device
 identity, performance gain, long-query accuracy or ranking quality.
+
+## Sampled · 9B tile boundary
+
+The [CPU lab](lab/nine_main.blood) over 1bd2e56 used Blood 0.0.26 native
+O1, four threads and a 600 s external deadline on beefmarchy. The invented
+query `a!123456` exercises two four-row SIMD blocks and one scalar tail in
+[dense](affinity/layer.blood). It stays below the 64-row attention split.
+The [pinned tokenizer](lab/tokenizer_tests.blood) and the [fixed input](lab/nine_tests.blood)
+agreed with the offline upstream query encoder on IDs 248077, 64, 0, 16,
+17, 18, 19, 20, 21. All nine positions were attended and retained in order.
+
+We used the same locked runtime and model as the four-row query and froze
+manifest SHA-256
+`2f410602bddc8340c53252bc405e27ba2224e0a2e58ce2f112a53c963892757b`
+before comparison. Both four-row captures returned exit 4 in the new
+mode. The CPU passed all 148,608 coordinates at layers 1, 4, 16, 32 and
+the normalized 9 × 128 output using the unchanged finite error limit
+`1e-5 + 1e-4 * abs(reference)`. Peak final error was below 8.941e-8.
+The final CPU F32 digest was
+`464ddad179b4231b204b27f08c80e6813dc2387a87f7aa291aa7e914fcbcf9d6`.
+
+After the CPU pass, the private RTX 4090 WebGPU/Vulkan lab repeated the
+[hybrid query checks](#sampled--9b-hybrid-query) with nine-row buffers.
+It rejected the four-row query manifest before inference. All 32 layers
+passed against CPU and all 32 repeated feed-forward calls matched exactly.
+The CPU stream reproduced the standalone digest. The hybrid also passed
+all five frozen upstream comparisons. Peak final errors were below
+2.981e-8 against CPU and 9.686e-8 against upstream. The hybrid F32 digest
+was `d807dc5cc2126d23d2065a38b635ef82bef19e4843401bdc66bfb33141f22589`.
+This single local sample does not establish long-context accuracy,
+performance, cross-host agreement or persistent weight reuse.

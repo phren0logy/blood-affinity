@@ -6,6 +6,9 @@ test "pinned nine role selects marker and punctuation together" {
     assert q.ids == [248077,64,0,16] && q.positions == [0,1,2,3]
     assert d.ids == [248078,64,0,16] && d.positions == [0,1,3]
     assert !q.truncated && !d.truncated
+    let tail = nine_tokens(.TileQuery)
+    assert tail.ids == [248077,64,0,16,17,18,19,20,21]
+    assert tail.positions == [0,1,2,3,4,5,6,7,8] && !tail.truncated
 }
 
 test "pinned nine replay rejects drift and untrusted bytes" {
