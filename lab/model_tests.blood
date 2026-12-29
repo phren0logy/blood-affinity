@@ -22,10 +22,13 @@ test "pinned CPU query and document smoke" {
         let _ = checked_asset("$root/modules.json",535,"35d6f7421d1df0148c58255c1d7a61e16abc8eb929c37ca898308a963eb693a6")?
         let _ = checked_asset("$root/sentence_bert_config.json",664,"002ad0a38c521862a54a2ab61a08b66f5d139a791200a38bbb9f256118d53ba4")?
         let _ = checked_asset("$root/config_sentence_transformers.json",264,"1c1abaf5dfd78bba1d3dce93704ce8d9877687e54eaed6f4a441cf4efa3a3078")?
-        let tokenizer = Late.load(checked_asset("$root/tokenizer.json",19989705,"a171436d73b1d30b9ba99ff6b7f15efcf45cf428b6ff908842286a8057030b1c")?)?
-        let projection = checked_asset("$root/1_Dense/model.safetensors",524376,"ea18dae8901decaf9533aaeda9123a52770c8b65680f17e37d15ff6fce085172")?
-        let base = checked_asset("$root/model.safetensors",2377321184,"107eaae48d026ea20458b30dd755a0f1475b34fcf5a1895123ad67a2385b9d6b")?
-        let stack = pinned_stack(move base, move projection)?
+        let tokenizer = std.sys.Fs.read("$root/tokenizer.json")?
+        let dense = std.sys.Fs.read("$root/1_Dense/model.safetensors")?
+        assert try { let _ = LateCpu.load([],dense.clone(),[])?; false } catch { AssetError.WrongTokenizer => true, _ => ? }
+        assert try { let _ = LateCpu.load([],dense.clone(),tokenizer)?; false } catch { AssetError.WrongBase => true, _ => ? }
+        let base = std.sys.Fs.read("$root/model.safetensors")?
+        let model = LateCpu.load(move base,move dense,tokenizer)?
+        assert try { let _ = model.encode(.Query,"a[D] b")?; false } catch { TokenError.SpecialToken => true, _ => ? }
         let reference = std.sys.Env.var("AFFINITY_REFERENCE") ?? ""
         let manifest = if reference.is_empty() { "" } else {
             let bytes = std.sys.Fs.read("$reference/REFERENCE.md")?
@@ -35,7 +38,8 @@ test "pinned CPU query and document smoke" {
         let failures: u64 = 0
         for role in [Role.Query,Role.Document] {
             let query = role is .Query
-            let tokens = tokenizer.encode_ascii(role, if query { "a!" } else { "a!1" })?
+            let input = if query { "a!" } else { "a!1" }
+            let tokens = model.tokenizer.encode_ascii(role,input)?
             assert !tokens.truncated
             if query {
                 assert tokens.ids == [248077,64,0]
@@ -44,17 +48,17 @@ test "pinned CPU query and document smoke" {
                 assert tokens.ids == [248078,64,0,16]
                 assert tokens.positions == [0,1,3]
             }
-            let info = Metadata {
-                role, positions: move tokens.positions, truncated: tokens.truncated,
-                model_revision: revision.clone(), space_id: "local-smoke-only"
-            }
-            let result = run_stack(stack,tokens.ids,move info,33554432)?
+            let result = model.encode(role,input)?
+            assert result.metadata().model_revision == revision
+            assert result.metadata().positions == tokens.positions
+            assert !result.metadata().truncated
+            assert (result.metadata().role is .Query) == query
             assert result.matrix().rows() == 3 && result.matrix().width() == 128
             if !reference.is_empty() {
                 let tag = if query { "q" } else { "d" }
-                let hidden = token_rows(stack.base,tokens.ids,33554432)?
+                let hidden = token_rows(model.stack.base,tokens.ids,33554432)?
                 for i in 0..12 {
-                    hidden = run_layer(stack,i,hidden,33554432)?
+                    hidden = run_layer(model.stack,i,hidden,33554432)?
                     let depth = i + 1
                     if depth == 1 || depth == 2 || depth == 6 || depth == 12 {
                         failures += compare_rows(manifest,reference,"$tag$depth",hidden,tokens.ids.len(),1024)?

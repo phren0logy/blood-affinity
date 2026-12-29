@@ -105,7 +105,7 @@ Four invented tests check rank and leftmost ties, boundaries between pieces,
 invalid rules, roles, masks and exact versus one-over lengths for each role.
 
 The [optional native probe](lab/tokenizer_tests.blood) blob
-`55a74d3614277e0ac9cc1f308c92eeac4d2d03c3` passed on Linux x86-64 using
+`271cb560628c71bf80dad1b1199fbdb1f4d57f99` passed on Linux x86-64 using
 the [pinned asset and assumptions](DESIGN.md#late-tokenizer-milestone).
 The hand-derived vocabulary IDs for separate pieces `a`, `!`, ` a`,
 `!!`, ` !` and composed `é` were 64, 0, 264, 2834, 729 and 933 after
@@ -155,7 +155,7 @@ the reference tokenizer's Unicode version and model parity remain open.
 ## Observed · Single-head arithmetic
 
 Blood 0.0.26, [kernels](affinity/attention.blood) blob
-`a26b9cfe6fd9f5a2944e9c28fcd34bc0371412cc`,
+`311a8de9e6d2389ff032bfd0ec525bde09d4477f`,
 [tests](affinity/attention_tests.blood) blob
 `c67e56bc7d83cdd9838c8f77e32fb161e0d29747`.
 Assume finite unpadded rows, prepared queries and keys, zero initial
@@ -365,3 +365,15 @@ This samples two short cases on one toolchain. The reference has no
 isolated full-attention test. Backend-specific causal masking and
 [external runtime parity](DESIGN.md#independent-reference-gap) remain
 unverified. No ranking or holdout evaluation ran.
+
+## Observed · Reusable LateCpu
+
+Blood 0.0.26, [CPU path](affinity/cpu.blood) blob
+`8aed664a0982ad0bfe225d451fdaafa45c8c5d46`. The [ordinary tests](affinity/cpu_tests.blood)
+reject corrupt assets and unsupported text. The [opt-in caller](lab/model_tests.blood)
+blob `b23bef4ad635c22ae92c80f845cfe8ed77397dee` checked asset-specific
+failures and reused one model after an embedded marker rejection. Both
+roles matched the frozen layer and final-row comparison above in native
+development. The [tokenizer probe](lab/tokenizer_tests.blood) checked
+1024 and 4096 positions including prefixes, one over each cap, and rejection
+of non-ASCII beyond clipping. Full-length inference remains unmeasured.

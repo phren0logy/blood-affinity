@@ -25,8 +25,8 @@ Cross-encoder inference and hybrid score fusion are future work.
 ## Embedding contract v1
 
 Affinity and Avidity test this interface independently. Lexical retrieval
-requires neither an encoder nor a model. Future encoding takes an explicitly
-loaded model, a role and authorized text. Keep file access in the loader.
+requires neither an encoder nor a model. Encoding takes an explicitly
+loaded model, a role and authorized text. The caller reads the files.
 Reject empty effective input. Never fetch assets implicitly.
 
 [Matrix](affinity/lib.blood) owns a dense row-major buffer. Pass positive
@@ -95,7 +95,7 @@ and normalization. Retain position gaps and check each row independently.
 A retained row costs 512 scalar bytes at this width. Moving the flat Blood
 buffer into the embedding avoids another payload copy as token counts grow.
 The generic matrix accepts other widths for independent experiments.
-The future model loader must check the pinned configuration.
+LateCpu fixes the configuration in code and checks three file identities.
 
 ## Next thread
 
@@ -296,7 +296,9 @@ with their original relative paths. The test reads local files only. It
 checks lengths and SHA-256 against LFS records for weights and tokenizer
 and against the seven inspected configuration files for the pinned revision.
 Allow memory for both files, hashing and concurrent buffers in addition to
-the 32 MiB per-operation limit. Reuse the private stack and checked Embedding.
+the 96 MiB per-operation limit for encode (4096 × 6144 F32 values).
+The short residual probe uses 32 MiB per operation. Neither limit bounds
+process memory. LateCpu holds both files and returns checked Embeddings.
 
 The untruncated query `a!` uses IDs [248077,64,0] and retains [0,1,2].
 Document `a!1` uses [248078,64,0,16] and retains [0,1,3]. The independent

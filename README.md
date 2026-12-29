@@ -10,7 +10,7 @@ the vectors to rank passages.
 [role-specific token embeddings](DESIGN.md#embedding-contract-v1). It checks supplied
 [SafeTensors bytes](affinity/tensors.blood) and applies [Late byte-pair rules](affinity/late.blood)
 to ASCII or caller-normalized, pre-split text. A [scalar kernel](affinity/projection.blood)
-projects and normalizes supplied hidden states. The private [CPU stack](affinity/stack.blood)
+projects and normalizes supplied hidden states. The [CPU stack](affinity/stack.blood)
 runs two- and twelve-layer synthetic fixtures. An [opt-in CPU test](lab/model_tests.blood)
 also matched an independent Blood calculation on two invented ASCII inputs
 with pinned weights. External runtime parity remains open.
@@ -19,6 +19,22 @@ is confined to an opt-in experiment.
 
 See [How the phren0logy Blood projects fit together](docs/blood-ecosystem.md)
 for independent uses and planned integrations.
+
+## Opt-in CPU inference
+
+Read the [pinned assets](DESIGN.md#pinned-cpu-replay) locally. Pass the two
+SafeTensors files in base, dense order and borrow the tokenizer JSON bytes.
+
+```blood
+let model = affinity.LateCpu.load(move base, move dense, tokenizer)?
+let query = model.encode(.Query, "a!")?
+let passage = model.encode(.Document, "a!1")?
+```
+
+Reuse the model. The [loader](affinity/cpu.blood) verifies lengths, SHA-256
+and tensor inventory. It performs no I/O. Raw inputs must be ASCII and free
+of added tokens. Check `metadata().truncated` before using results. Budget
+for both files and working buffers. Start with short inputs on this scalar path.
 
 ## Verify
 

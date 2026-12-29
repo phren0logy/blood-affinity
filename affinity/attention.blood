@@ -20,7 +20,7 @@ priv fn check_buffers(count: u64, temporary: u64, limit: u64) fails { MatrixErro
 }
 
 @derive(Copy)
-priv enum GateError { InvalidGate }
+pub enum GateError { InvalidGate }
 
 /// One causal head. Gates hold post-activation decay and update fractions.
 /// Query and key preprocessing belongs to the caller. State starts at zero.

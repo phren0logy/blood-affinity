@@ -5,6 +5,18 @@ test "pinned vocabulary smoke" {
         let data = std.sys.Fs.read(".affinity-lab/tokenizer.json")?
         assert std.text.to_hex(std.crypto.sha256(data).to_vec()) == "a171436d73b1d30b9ba99ff6b7f15efcf45cf428b6ff908842286a8057030b1c"
         let late = Late.load(data)?
+        for role in [Role.Query,Role.Document] {
+            let limit: u64 = if role is .Query { 1024 } else { 4096 }
+            let digits = ""
+            for _ in 1..limit { digits.push("1") }
+            let exact = late.encode_ascii(role,digits)?
+            assert !exact.truncated && exact.ids.len() == limit && exact.positions.len() == limit
+            digits.push("2")
+            let clipped = late.encode_ascii(role,digits)?
+            assert clipped.truncated && clipped.ids == exact.ids && clipped.positions == exact.positions
+            digits.push("é")
+            assert (try late.encode_ascii(role,digits)) is .Err(.NonAscii)
+        }
         let doc = late.encode_ascii(.Document, "a!1")?
         assert doc.ids == [248078,64,0,16]
         assert doc.positions == [0,1,3]
