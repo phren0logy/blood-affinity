@@ -10,6 +10,20 @@ Blood 0.0.26 (#9278c48e), first-party regex pinned in [package.lock](package.loc
 | [Matrix tests](affinity/lib_tests.blood) | `3f3009a4c23b43b4848003ecf40f0b38b577555c` |
 | [Embedding tests](affinity/embedding_tests.blood) | `b0f2516234f9fe4c94b2a59e7c948e0eb7b420e7` |
 
+## Proved · Document punctuation predicate
+
+On 2026-12-29 on beefmarchy, Blood Oath 0.7.4 proved and replayed
+[the live predicate](affinity/late.blood) at 01c0eaf (blob `9b7067af`)
+against the [reviewed policy](lab/oath/policy.blood). For every u64 ID
+it returns true exactly in 0–14, 25–31, 58–63 or 90–93 inclusive.
+The [replay instructions](lab/oath/README.md) include a counterexample
+at ID 15. Generation and replay both refuted the changed boundary.
+
+This covers the x86-64 Linux BIR 32 translation from Oath's embedded
+Blood 0.0.26 (`5e39bf1d`, image `ab760444`). The installed compiler
+reports `9278c48e`. The proof does not certify its native code, the
+mapping of bytes to token IDs, the vocabulary or the full tokenizer.
+
 ## Observed · Token matrix element count
 
 For positive unsigned 64-bit dimensions the intended result is the exact
@@ -1350,6 +1364,15 @@ also cover malformed lengths, altered bytes, nonfinite and non-unit rows.
 Avidity independently checked the pinned finals and reported MaxSim
 1.8445810323482053. No evaluation labels were used. These two inputs
 do not establish arbitrary Unicode equivalence or ranking quality.
+
+One additional native development run at 7dcfbbc on beefmarchy used
+four threads and the same two invented inputs. A disposable copy of the
+[probe](lab/model_tests.blood) captured the two final matrices locally
+without repeating the intermediate layers. All 768 final coordinates
+passed with the same rounded bounds above. Avidity checked the frozen
+digests and reported an absolute MaxSim difference of 8.33e-8 or less
+against the upstream pair, within its 6.2e-6 bound. A single candidate
+cannot establish ordering across passages.
 
 ## Sampled · Ranged 9B loader
 
