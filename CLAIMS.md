@@ -764,3 +764,19 @@ The comparison accepted a 1e-6 tail perturbation and rejected a sign flip,
 NaN, missing element and accumulated norm drift. Removing the sign flip
 or relaxing the norm bound to 1.0 in disposable builds failed the
 respective intended assertions. This is synthetic CPU evidence only.
+
+## Observed · Explicit input scope
+
+On Blood 0.0.26 native and VM, the [excerpt test](affinity/late_tests.blood)
+(blob `758036aa`) passed a three-byte selection from an invented CRLF
+draft to the public tokenizer. Only the selected bytes affected the IDs
+and positions. Supplying the entire fixture failed on a reserved marker,
+left the source byte-identical and allowed the same selection again.
+This is a tokenizer refusal, not a Markdown permission check. The
+[verification command](workflow/main.blood) rejected an invented path
+with usage and exit 2. No vault, recipient or external document was used.
+
+The [project rules](docs/weftbook.md) assign provenance, selection and
+revision checking to callers. The library exposes no document operations,
+CLI for encoding, first-party agent skill or MCP server. These tests cannot
+establish the caller's permission checks or remote delivery.

@@ -4,6 +4,11 @@ Run `blood check` and `blood test` after edits (both auto-sync disk).
 
 ## Affinity workflow
 
+Apply [Weftbook scope](docs/weftbook.md) at every change and before release,
+including documentation, examples, handoffs, CLI, skills, MCP and automation.
+Encode only supplied inputs. Leave discovery, provenance, authorization,
+frontmatter and promotion to callers. Test refusal without changing sources.
+
 For each change and delegated task, first establish behavior with real callers,
 failure cases and integration checks. Then simplify using the pinned Blood
 idioms, existing types, packages and ownership. Reverify behavior before

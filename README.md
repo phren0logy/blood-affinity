@@ -18,6 +18,9 @@ with pinned weights. External runtime parity remains open.
 See [How the phren0logy Blood projects fit together](docs/blood-ecosystem.md)
 for independent uses and planned integrations.
 
+Follow the [Weftbook scope](docs/weftbook.md) when selecting inputs. Pass
+only authorized excerpts. Keep document paths and provenance with the caller.
+
 ## Opt-in CPU inference
 
 For a Git dependency, include `.Scheduler` in the executable's `caps` and
