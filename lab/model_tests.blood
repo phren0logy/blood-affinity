@@ -1,5 +1,9 @@
 namespace affinity
 
+// Test-only reader for one externally frozen capture. Never take a digest or
+// file name from an untrusted caller. The pin covers the complete provenance.
+priv const CAPTURE_SHA: str = "5618cd4f3328f2e0b80c3e58818788ce3e510a42e85c3b03e77a3b574a53d1cf"
+
 // Opt-in only. The cache is prepared outside this workspace.
 priv fn checked_asset(path: str, size: u64, sha: str) -> Vec<u8> needs { std.sys.Fs, std.r#test.Asserts } fails { std.sys.IoError } {
     assert std.sys.Fs.lstat(path)?.len == size

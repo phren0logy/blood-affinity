@@ -30,9 +30,7 @@ pub fn Tensors.bytes(t: Tensors, name: str) -> [u8] fails { TensorError } {
     t.file[span.start..span.end]
 }
 
-priv fn validate_spec(spec: TensorSpec, mut field: std.json.Cursor) -> Span fails { TensorError, std.json.Bad } {
-    let seen: Set<str> = Set.new()
-    let span = Span { start: 0, end: 0 }
+priv fn tensor_bytes(spec: TensorSpec) -> u64 fails { TensorError } {
     let size: u64 = match spec.dtype {
         "F32" => 4
         "I64" => 8
@@ -44,6 +42,13 @@ priv fn validate_spec(spec: TensorSpec, mut field: std.json.Cursor) -> Span fail
         if dim == 0 { fail .Shape }
         size = size.checked_mul(dim) ?? { fail .Shape }
     }
+    size
+}
+
+priv fn validate_spec(spec: TensorSpec, mut field: std.json.Cursor) -> Span fails { TensorError, std.json.Bad } {
+    let seen: Set<str> = Set.new()
+    let span = Span { start: 0, end: 0 }
+    let size = tensor_bytes(spec)?
     while field.next_field()? is .Some(f) {
         let key = f.key_str()?
         if seen.contains(key) { fail .Header }
@@ -75,6 +80,14 @@ priv fn validate_spec(spec: TensorSpec, mut field: std.json.Cursor) -> Span fail
     span
 }
 
+priv fn validate_tensor_metadata(mut value: std.json.Cursor) fails { TensorError, std.json.Bad } {
+    let keys: Set<str> = Set.new()
+    while value.next_field()? is .Some(pair) {
+        if !keys.insert(pair.key_str()?) { fail .Header }
+        let _ = pair.value.as_str()?
+    }
+}
+
 priv fn parse_header(header: [u8], specs: [TensorSpec], base: u64, length: u64) -> Map<str, Entry> fails { TensorError, std.json.Bad } {
     let pending: Map<str, u64> = Map.new()
     if specs.len() == 0 { fail .Inventory }
@@ -97,11 +110,7 @@ priv fn parse_header(header: [u8], specs: [TensorSpec], base: u64, length: u64) 
         if name == "__metadata__" {
             if metadata { fail .Header }
             metadata = true
-            let keys: Set<str> = Set.new()
-            while value.next_field()? is .Some(pair) {
-                if !keys.insert(pair.key_str()?) { fail .Header }
-                let _ = pair.value.as_str()?
-            }
+            validate_tensor_metadata(mut value)?
             continue
         }
         let index = pending.remove(name) ?? { fail .Inventory }

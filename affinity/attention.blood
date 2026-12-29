@@ -147,35 +147,42 @@ priv fn attention_rows(q: Matrix, k: Matrix, v: Matrix, width: u64, pack: bool, 
             }
             let scores = buffer[offset..offset+k.rows()]
             let value_start = (head / group) * value_width
-            // Adjacent channels share each row lookup. Each lane still visits tokens in order.
-            let c = value_start
-            while c + 16 <= value_start + value_width {
-                let sum0 = std.simd.f64x4.splat(0.0)
-                let sum1 = sum0
-                let sum2 = sum0
-                let sum3 = sum0
-                for j in 0..v.rows() {
-                    let x = row_slice(v, j)
-                    let weight = std.simd.f64x4.splat(scores[j])
-                    sum0 = sum0.add(four_values(x,c).mul(weight))
-                    sum1 = sum1.add(four_values(x,c+4).mul(weight))
-                    sum2 = sum2.add(four_values(x,c+8).mul(weight))
-                    sum3 = sum3.add(four_values(x,c+12).mul(weight))
-                }
-                for block in [sum0,sum1,sum2,sum3] {
-                    for lane in block.to_array() {
-                        output[at] = (lane / sum).to_f32()
-                        at += 1
-                    }
-                }
-                c += 16
-            }
-            for channel in c..value_start + value_width {
-                let value: f64 = 0.0
-                for j in 0..v.rows() { value += scores[j] * row_slice(v, j)[channel].to_f64() }
-                output[at] = (value / sum).to_f32()
+            weighted_values(v, scores, sum, value_start, mut output[at..at+value_width])
+            at += value_width
+        }
+    }
+}
+
+priv fn weighted_values(v: Matrix, scores: [f64], sum: f64, value_start: u64, mut output: [f32]) {
+    let value_width = output.len()
+    let at: u64 = 0
+    // Adjacent channels share each row lookup. Each lane still visits tokens in order.
+    let c = value_start
+    while c + 16 <= value_start + value_width {
+        let sum0 = std.simd.f64x4.splat(0.0)
+        let sum1 = sum0
+        let sum2 = sum0
+        let sum3 = sum0
+        for j in 0..v.rows() {
+            let x = row_slice(v, j)
+            let weight = std.simd.f64x4.splat(scores[j])
+            sum0 = sum0.add(four_values(x,c).mul(weight))
+            sum1 = sum1.add(four_values(x,c+4).mul(weight))
+            sum2 = sum2.add(four_values(x,c+8).mul(weight))
+            sum3 = sum3.add(four_values(x,c+12).mul(weight))
+        }
+        for block in [sum0,sum1,sum2,sum3] {
+            for lane in block.to_array() {
+                output[at] = (lane / sum).to_f32()
                 at += 1
             }
         }
+        c += 16
+    }
+    for channel in c..value_start + value_width {
+        let value: f64 = 0.0
+        for j in 0..v.rows() { value += scores[j] * row_slice(v, j)[channel].to_f64() }
+        output[at] = (value / sum).to_f32()
+        at += 1
     }
 }

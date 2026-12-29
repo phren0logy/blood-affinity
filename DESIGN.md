@@ -296,7 +296,7 @@ The [upstream replay](CLAIMS.md#sampled--upstream-f32-replay) now covers both
 frozen inputs. To replay it use the same disposable checkout and command
 as above, unset AFFINITY_REFERENCE and set AFFINITY_UPSTREAM to the
 private capture directory. Its 1,640-byte manifest.txt and ten .bin
-files are bound by the [test pin](affinity/capture_tests.blood). The
+files are bound by the [test pin](lab/model_tests.blood). The
 manifest fixes model, runtime, layout, inputs, IDs, masks, positions,
 file order, shapes and SHA-256 digests. Both modes reject simultaneous
 selection. Keep the directory immutable during verification.
