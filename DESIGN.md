@@ -570,3 +570,21 @@ labels give input and output width. Only the feed-forward projections
 use width 3584. The unassigned remainder includes instrumentation,
 tokenization, lookup, normalization, rotations, residuals, gate work,
 head extraction and assembly, final projection and validation.
+
+### Attention inlining control
+
+The timer can change code generation even when both builds use O1.
+Inspect the generated `attention_rows` in the document and timed entries
+before interpreting a stage measurement. The four loads in a 16-channel
+tile should have no calls to `four_values`. The helper is private and
+explicitly inlined. The dot product, softmax and per-lane reduction order
+stay unchanged.
+
+To isolate call overhead without weights, build [the synthetic entry](lab/attention_timing.blood)
+twice in a disposable checkout with the profile capabilities. Change only
+the annotation on `four_values` between `@inline(never)` and
+`@inline(always)`. Use O1 with symbols, BLOOD_THREADS=4, nice 19 and the
+same four separate physical cores. Pass `capacity` for one 4096-row call
+per binary. Run the short sizes without arguments under `blood profile`
+with one run and zero warmups. This control compares two generated loops.
+It cannot predict automatic inlining in a particular downstream binary.

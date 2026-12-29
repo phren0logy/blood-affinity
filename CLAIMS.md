@@ -849,3 +849,29 @@ worker run. Two equal documents would then have under 78.2 seconds each
 before ranking and IPC under the 180-second deadline. That screen does
 not justify changing the worker pin. Keep lexical fallback. No query,
 second document or end-to-end timeout trial ran in this measurement.
+
+## Observed · Attention call overhead depends on the build
+
+On a8a2c94 (kernel unchanged from 3f5a548), the document and synthetic
+paths use 4096 rows, eight query heads and two key/value heads of width
+256. Both use eight disjoint chunks and four workers. The stage timer
+surrounds the kernel and prints afterwards. Samples showed the main
+thread and three pool threads active during the document run. Inspection
+of the O1 binaries found four calls to `four_values` per 16-channel tile
+and vector spills in the timed document loop. The plain document and
+synthetic loops had no such calls. Adding `@inline(always)` removed them
+from the timed build too. Neither document build was rerun for this check.
+
+In the [isolated control](DESIGN.md#attention-inlining-control) on the
+same i7-13700K, Blood 0.0.26 O1, CPUs 4, 6, 8 and 10, one capacity call
+took 21.374 s with inlining disabled and 11.011 s with it required. Both
+passed the exact analytic check on every F32 coordinate. Separate profiles
+over 64 through 512 rows counted 14.832 versus 11.754 billion instructions,
+60 allocations each and peak RSS of 12.6 versus 12.7 MiB. Cumulative bytes
+and capacity RSS were not measured. The [scalar comparison](affinity/weighted_attention_tests.blood)
+also checks bit equality across tile boundaries and tails.
+
+This reproduces a gap of comparable size on identical synthetic data.
+It does not apportion the historical timing difference exactly or measure
+a worker speedup. Fibril's acf8e09 predates the helper. Its pin, deadline
+and fallback stay unchanged.
