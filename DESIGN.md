@@ -449,8 +449,10 @@ one projection at 4086, 4087 and 4096 rows without loading any model.
 For a single end-to-end capacity check, substitute the [full document
 entry](lab/full_document.blood) for the timing entry. On a quiet Linux
 host with the pinned private cache and adequate memory, run once with
-`BLOOD_THREADS=4 nice -n 15 timeout 360 ./candidate`. It measures encoding
-after load and reports peak process RSS through the end of encoding.
+`BLOOD_THREADS=4 nice -n 19 timeout 360 ./candidate`. It measures file reads,
+model loading and encoding separately and reports peak process RSS through
+the end of encoding. Read-to-result time includes input construction and
+excludes process launch and the independent result checks.
 The 4095 digits plus document marker fill the input without clipping.
 
 ## Validation goals and remaining work
@@ -500,7 +502,7 @@ at width 4096 against its CPU result with the existing F32 threshold.
 
 The serial [4096-position probe](CLAIMS.md#observed-and-projected--attention-at-4096-positions)
 puts full attention alone over the optional worker's time budget at the
-observed rate. Defer another full-model attempt. Each of eight heads
+observed serial rate. Each of eight heads
 scores every token pair across 256 features and then reduces the same
 pairs across 256 value channels. The value loop revisits rows at a
 512-float stride for each four-channel group. Both scoring and value
@@ -514,8 +516,10 @@ storage independently of the caller's worker count.
 
 [Modest timings](CLAIMS.md#observed--parallel-attention) support this change.
 The [four-worker capacity sample](CLAIMS.md#observed-and-projected--parallel-attention-at-capacity)
-projects about 54 seconds of full attention per full document. That leaves
-room for other work on a single document, with no end-to-end guarantee.
-Two such documents can fit the wire cap and share one deadline. Keep
-the full-model check separate from this synthetic measurement.
-Keep request deadlines and fallback outside Affinity.
+projects about 54 seconds of full attention per full document. The
+[real document trial](CLAIMS.md#observed--full-document-with-parallel-attention)
+measured 92 seconds for one complete encode and 96 seconds from first
+read to result. The synthetic sample cannot partition that real run.
+Two full documents can fit the wire cap and share one deadline. At the
+observed rate their encodes alone would exceed it. Keep request deadlines
+and lexical fallback in the caller.

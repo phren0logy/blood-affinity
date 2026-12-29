@@ -695,3 +695,30 @@ worker count. Neither timing includes projections, recurrent layers,
 feed-forward work, loading, query encoding or ranking. No model ran.
 Fibril's 180-second deadline covers the entire child process. The result
 does not establish that a request will finish in time.
+
+## Observed · Full document with parallel attention
+
+One [full-document trial](lab/full_document.blood) (driver blob `ccda731d`)
+ran the 3ba0faa library, unchanged from 88f73a8, on the shared i7-13700K.
+Blood 0.0.26 (#9278c48e), O1, four workers, nice 19, 360-second process
+limit. The pinned 0.6B assets were already local. Desktop seat work had
+cleared. Another build overlapped startup, with brief memory pressure.
+Filesystem cache state was uncontrolled.
+
+| Measurement | Observed |
+| --- | ---: |
+| Read three files | 2.206 s |
+| Verify and load model | 1.789 s |
+| Encode one document | 92.024 s |
+| First read through returned embedding | 96.019 s |
+| Peak process RSS through encoding | 4,373,909,504 bytes |
+
+The invented passage repeats `314159265` 455 times. With the document
+marker, all 4096 positions were retained in order without truncation.
+Every row contained 128 finite F32 values. The largest absolute deviation
+of squared L2 norm from one was 2.651e-8, within the 1e-5 contract.
+This checks validity on one input. It establishes neither upstream
+numerical parity nor a deadline guarantee. No query, second passage,
+ranking, worker IPC or desktop interaction was timed. Two sequential
+encodes at this rate would exceed the 180-second request budget even
+before those costs. That is a projection, not a two-document measurement.
