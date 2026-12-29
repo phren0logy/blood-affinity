@@ -746,3 +746,21 @@ excluding outputs, thread stacks, scheduler and allocator costs.
 A HOME-only child can compete for all logical CPUs during dense work.
 Concurrent children have separate pools. The launcher owns any explicit
 width and concurrency limit. Affinity does not alter the environment.
+
+## Observed · Signed normalized projection
+
+On Linux x86-64, Blood 0.0.26 native, the [signed-v1 test](affinity/signed_projection_tests.blood)
+(blob `337836d1`) exercised [project](affinity/projection.blood) at 6b80f25.
+For the [specified fractions](DESIGN.md#signed-projection-fixture), the
+common positive denominator cancels under row normalization. The separate
+reference sums integer numerators exactly in F64 before normalization.
+Each dot's absolute sum is bounded by 4093 × 50 × 51. Comparing all 381
+coordinates against this ideal gave maximum absolute error 3.69e-8
+(rounded), within the 1e-6 CPU screen. The CPU digest of little-endian
+F32 rows is `d4a79ead5c014e8db091f43a8ba48f5eef06a0d26e058a2a6162cf58e46e5985`.
+Device comparisons use the stated tolerances.
+
+The comparison accepted a 1e-6 tail perturbation and rejected a sign flip,
+NaN, missing element and accumulated norm drift. Removing the sign flip
+or relaxing the norm bound to 1.0 in disposable builds failed the
+respective intended assertions. This is synthetic CPU evidence only.

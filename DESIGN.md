@@ -488,7 +488,9 @@ Blood 0.0.26 on the RTX 4090 host rejected NVPTX, SPIR-V and AMDGPU
 targets. Its gpu package has a simulator and no NVIDIA adapter. The
 installed driver (620.85.02) alone supplies neither a Blood compute kernel
 compiler nor a Blood device layer. Revisit when both are available.
-No SDK changes, 9B downloads, device execution or mixed-space trial.
+That initial study used no SDK changes, 9B downloads, device execution or mixed-space trial.
+Perfusion now owns a separate native WebGPU experiment. Affinity supplies
+CPU evidence without linking a device library or changing the encoder API.
 
 The [pinned 9B configuration](https://huggingface.co/perplexity-ai/pplx-embed-v2-late-9b/tree/e6f9fd05b69356dec68b9b15443d3e963f3d2c09)
 and the 0.6B layout imply 7,937,208,832 text and projection parameters.
@@ -523,3 +525,24 @@ read to result. The synthetic sample cannot partition that real run.
 Two full documents can fit the wire cap and share one deadline. At the
 observed rate their encodes alone would exceed it. Keep request deadlines
 and lexical fallback in the caller.
+
+### Signed projection fixture
+
+The [signed-v1 CPU control](affinity/signed_projection_tests.blood) exercises
+the final partial workgroup and a nonaligned output stride. Use zero-based
+row r, feature j and channel c. Generate row-major X[3,4093] and W[127,4093].
+Take the integer remainder first, convert to F32, then subtract and divide
+in F32.
+
+```text
+X[r,j] = (((17*j + 31*r + 7*j*r + 11) % 101) - 50) / 53
+W[c,j] = (((29*j + 13*c + 3*j*c + 5) % 103) - 51) / 59
+```
+
+Project all rows without bias as X times transpose(W). Affinity accumulates
+each dot in ascending feature order in F64, normalizes each row in F64
+and rounds to F32. Compare all 381 normalized values in row order.
+Reject nonfinite values, absolute coordinate errors above 1e-5 or absolute
+squared-norm errors above 1e-5 evaluated in F64. Negating output [2,126]
+must fail even though it preserves the norm. These are fixture acceptance
+criteria. No shared GPU API or general numerical guarantee follows.
