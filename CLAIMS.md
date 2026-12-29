@@ -913,3 +913,31 @@ not measured. The O1 synthetic and plain document builds both inlined
 the dot and value loads. The document build retained a call per group
 to shared_scores. Only the synthetic entry ran. This evidence supports
 the private optimization but leaves the distinct-document deadline open.
+
+## Sampled · Where packed attention spends time
+
+On shared beefmarchy (i7-13700K), the [capacity entry](lab/attention_timing.blood)
+with the 7acff29 kernel took 6.052 s unmodified and 6.142 s with timers
+in one consecutive pair. Both passed every analytic F32 coordinate check.
+Both used Blood 0.0.26 O1 with symbols, four workers on CPUs 4, 6, 8 and
+10, nice 19 and a 35-second cap. Both inlined the packed dot and value
+loads. The observed 1.5% elapsed difference includes host variation.
+
+In a disposable build, bracket each head in [attention_rows](affinity/attention.blood)
+with std.perf.now_ns(). Split immediately after the shared_scores branch
+and just before value_start. Sum locally, then add each interval and the
+whole chunk duration to separate relaxed atomic counters once per chunk.
+Read them after the pool joins. The eight overlapping chunk durations
+totaled 23.628 s. They include scheduling delays and cannot be added
+to process wall time.
+
+| Work | Summed chunk seconds | Share |
+| --- | ---: | ---: |
+| Pack queries and score keys | 6.724 | 28.5% |
+| Find peaks and compute softmax weights | 0.446 | 1.9% |
+| Reduce weighted values and write output | 16.455 | 69.6% |
+
+Weighted value reduction is the largest measured part of this synthetic
+kernel. The loop revisits each value head in 16-channel tiles. This sample
+cannot distinguish memory stalls from arithmetic cost or identify the
+largest stage of a real encode or picker request. No model ran.
