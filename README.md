@@ -15,26 +15,34 @@ It needs no graphics card.
 
 | To do this | You need |
 | --- | --- |
-| [Check the library](#try-the-embedding-contract) | Blood and a C compiler |
+| [Check the library](#try-the-embedding-contract) | Git, Blood and the build tools for your platform |
 | [Turn text into vectors](#opt-in-cpu-inference) | Also 2.4 GB of model files. Peak memory was about 4.4 GB in our runs. |
 | [Score one question against one passage](lab/PAIR.md) | A different, 91 MB model. Plain ASCII text only. |
 
 ## Try the embedding contract
 
-This check needs no model files. Install the newest
-[official Blood release](https://github.com/anomalyco/blood/releases),
-including prereleases, as your default and use Clang 16 or later.
-From the root of this repository, run
+In Affinity, an **embedding** is an ordered list of vectors for one text.
+The contract describes the format of the vectors and the information that
+travels with them. You can check it on your computer without model files.
+
+To build Affinity or a program that uses it, follow Blood's
+[setup steps](https://github.com/anomalyco/blood#get-started).
+Linux needs Clang 16 or later. On macOS, install the Xcode Command Line
+Tools. Check `blood --version` and use the newest
+[official release](https://github.com/anomalyco/blood/releases), including
+prereleases, as your default.
 
 ```sh
+git clone https://github.com/phren0logy/blood-affinity.git
+cd blood-affinity
 blood pkg fetch
 git diff --exit-code HEAD -- package.lock
 blood pkg fetch --frozen
 blood test -k 'axes-v1'
 ```
 
-The first command downloads [Blood's regex package](affinity/package.blood), the
-only dependency. Stop if the second reports a change. The last line should
+The first `blood` command downloads [Blood's regex package](affinity/package.blood),
+the only dependency. Stop if `git diff` reports a change. The last line should
 report `passed=1 failed=0`.
 
 The [test](affinity/embedding_tests.blood) uses invented vectors with two
@@ -64,7 +72,8 @@ size and SHA-256 fingerprint and refuses any other file.
 | `1_Dense/model.safetensors` | 524,376 |
 | `tokenizer.json` | 19,989,705 |
 
-Create a program in a disposable directory outside this repository.
+Start in an empty directory. You can skip cloning Affinity for this example.
+The last command downloads a pinned version of the library.
 
 ```sh
 blood new encode_demo
@@ -108,8 +117,18 @@ blood build encode_demo.main --opt 1 -o encode-demo
 ./encode-demo /absolute/path/to/model-folder
 ```
 
-It prints one line for the question and one for the passage. Each gives the
-number of vectors kept, their length of 128, and whether text was cut off.
+For these two texts it should print
+
+```text
+query 3 rows of 128, truncated false
+passage 4 rows of 128, truncated false
+```
+
+Each row is one vector of 128 numbers. `truncated false` means no text was cut
+off. The program shows only the sizes. To score a passage against a question,
+pass both sets of vectors to a ranking library such as
+[Avidity](https://github.com/phren0logy/blood-avidity).
+
 Keep the loaded model if you have more text to encode. Loading is the slow part
 for short text.
 

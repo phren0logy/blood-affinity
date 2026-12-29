@@ -24,10 +24,14 @@ in your new Blood project instead of the example's `blood pkg add` command.
 blood pkg add github:phren0logy/blood-affinity@940f96bb1fadf0c79fe906c9f10c094bc8b49812 --path affinity --caps Scheduler
 ```
 
-With `.Scheduler` granted and `std.tasks.PoolTasks` in scope, it can use
+Let `dir` be the folder containing both files. With `.Scheduler` granted,
+read the files and score the pair inside a `provide { std.tasks.PoolTasks }`
+block.
 
 ```blood
-let scorer = affinity.MiniLm.load(move weights,vocab)?
+let weights = std.sys.Fs.read("$dir/model.safetensors")?
+let vocab = std.sys.Fs.read("$dir/vocab.txt")?
+let scorer = affinity.MiniLm.load(move weights, vocab)?
 let result = scorer.score("Where is the blue key?", "The blue key is in the oak desk.")?
 ```
 
