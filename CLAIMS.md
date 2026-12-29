@@ -1529,3 +1529,79 @@ all five frozen upstream comparisons. Peak final errors were below
 was `d807dc5cc2126d23d2065a38b635ef82bef19e4843401bdc66bfb33141f22589`.
 This single local sample does not establish long-context accuracy,
 performance, cross-host agreement or persistent weight reuse.
+
+## Sampled · Joint pair scoring
+
+The opt-in [pair-xy-v1 lab](lab/PAIR.md) over b76ebc3 uses invented
+weights and one bidirectional attention head. Blood 0.0.26 native passed
+[four tests](lab/pair_tests.blood) for analytical scores within 1e-7,
+role-sensitive pooling, clipping and rejection including invalid bytes
+past the cutoff. The VM refused native task effects. A trained checkpoint,
+independent production scores and retrieval evaluation remain open.
+
+## Observed · 9B attention boundary
+
+The [CPU probe](lab/nine_main.blood) over b76ebc3 ran on beefmarchy with
+Blood 0.0.26 native O1 and four threads. The invented query starts with
+`a!` followed by 62 cycling digits beginning at 1. The [tokenizer](lab/tokenizer_tests.blood)
+agreed with the offline reference on the query marker, all 65 IDs and
+positions 0 through 64. We froze the same upstream runtime's manifest at
+SHA-256 `0abb4dc3e815e6c51656346e9a86c7733f0c513ce1c27d513a8dd1225de2865d`.
+The probe rejected all three shorter manifests.
+
+Layers 1, 4 and 16 passed. **Layer 32 failed** at zero-based row 13,
+channel 2924 with absolute error 1.33514404296875e-5 against the unchanged
+limit `1e-5 + 1e-4 * abs(reference)`. The probe exited 4 before projection.
+No hybrid comparison or final-vector conclusion follows for this input.
+The [partition control](lab/nine_tests.blood) checked one and eight chunks
+on invented 65-row inputs with 16 query heads, four key/value heads and
+width 256. All output bits matched. This does not isolate the source of
+the learned model discrepancy.
+
+In a private diagnostic we replaced the input to layer 17 with the
+digest-checked upstream layer-16 matrix. The original failing coordinate
+then passed (error 3.815e-6 rounded up, allowance above 1.300e-5).
+Layer 32 still failed at row 21, channel 1702 with error 1.1623e-5
+rounded up. Differences through layer 16 alone cannot explain the failure.
+
+A second upstream fixture captured every layer. The five shared tensors
+matched the first capture byte for byte. The all-layer manifest SHA-256 was
+`32226c0d44e6d57e89730a289a89da5f90a8f38fd671593705514d30d2dae215`.
+For each layer from 2 through 32 the private probe separately supplied
+the preceding upstream output and checked all 266,240 output coordinates.
+All 31 isolated comparisons passed the original limit. Layer 1 already
+passed from the pinned IDs. This is consistent with accumulated differences
+and leaves the end-to-end failure open.
+
+## Observed · Persistent 9B GPU buffers
+
+A private Blood 0.0.26 O1 WebGPU/Vulkan lab on RTX 4090 retained the first
+four layers' feed-forward weights in 24 buffers across requests of nine,
+four and nine rows. The inputs were the frozen [tile query](#sampled--9b-tile-boundary)
+and [short query](#sampled--9b-query-replay). Requested GPU weight storage
+was 2.25 GiB. All 12 layer comparisons against CPU passed, both streams
+passed the independent layer 1 and 4 checks, and the repeated nine-row
+hybrid output matched exactly at each layer. Omitting an input upload
+reproduced the previous result. Uploading the negated input changed the
+result as expected. The ten-row capacity control was rejected.
+
+A separate attempt to retain all 32 layers failed after completing layer
+28. WebGPU reported insufficient memory in buffer creation and the process
+was killed (exit 137). The weight payload alone would have been 18 GiB.
+Allocator overhead and other GPU use make payload size insufficient for
+a capacity decision. The trial establishes no full-residency result.
+
+The bounded follow-up retained the first 16 layers' feed-forward weights
+(9 GiB) and streamed the remaining 16 one at a time. It used the same
+nine, four and nine rows, with a 20 GiB host memory limit, no additional
+swap and a guard that stopped work below 4 GiB of sampled free GPU memory.
+The lowest observed free GPU memory was 8,477 MiB. Requested buffer sizes
+exclude allocator overhead. The process reported 6,308,950,016 peak bytes.
+
+All 15 upstream checks passed across the three requests. Each final digest
+matched its earlier streamed hybrid result. All 32 layer digests repeated
+exactly across the intervening four-row request. The server restarted
+during this trial and the isolated comparisons above. Both original
+processes finished and recorded the results, though their exit codes
+were unavailable after restart. These observations cover correctness on
+two short queries, with no speed or general memory-fit claim.

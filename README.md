@@ -9,6 +9,8 @@ In the [search workflow](docs/blood-ecosystem.md), Fibril supplies authorized
 passages and rechecks access and source revisions before display. Avidity
 retrieves lexical candidates and can rerank them with supplied vectors
 before pagination. Ordinary lexical search needs no model.
+The [experimental pair scorer](lab/PAIR.md) uses invented weights and
+does not participate in search.
 
 ## Try the embedding contract
 
@@ -65,6 +67,11 @@ rejects the whole request on clipping. The caller sets the [task budget](CLAIMS.
   includes a [document](CLAIMS.md#sampled--9b-document-replay) and
   [four-row](CLAIMS.md#sampled--9b-query-replay) and
   [nine-row](CLAIMS.md#sampled--9b-tile-boundary) queries with streamed layers.
+  The [65-row probe](CLAIMS.md#observed--9b-attention-boundary) exceeded
+  the error limit at layer 32.
+  An [RTX 4090 experiment](CLAIMS.md#observed--persistent-9b-gpu-buffers)
+  reused 16 layers of feed-forward weights across short queries. Retaining
+  all 32 layers exhausted GPU memory.
   The public encoder remains CPU-only and 0.6B.
   The [hybrid layer trial](CLAIMS.md#sampled--hybrid-06b-layer-on-rtx-4090)
   kept attention on CPU and ran seven dense operations on GPU.

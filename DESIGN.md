@@ -19,7 +19,9 @@ search works without a model or an Affinity dependency.
 
 ### Outstanding work
 
-- [ ] Implement a cross-encoder reranker. Affinity will score each supplied
+- [x] Exercise [joint query and passage scoring](lab/PAIR.md) with invented
+  weights, hand-derived scores, clipping and refusal tests.
+- [ ] Implement a trained cross-encoder reranker. Affinity will score each supplied
   query–passage pair with a pinned model. Verify token boundaries, clipping,
   refusal and agreement with independent scores on invented pairs. Avidity
   owns candidate selection and ordering. Compare relevance, latency and
@@ -544,7 +546,9 @@ in the private cache under ~/.cache/blood-affinity/ followed by the full
 `blood build affinity.main --opt 1 -o nine` and run `BLOOD_THREADS=4 ./nine`
 with an external deadline. The [entry](lab/nine_main.blood) selects the
 four-token document with no arguments, the four-token query with
-`./nine query` and a nine-token query with `./nine tile-query`.
+`./nine query`, a nine-token query with `./nine tile-query` and a 65-token
+diagnostic with `./nine boundary-query`. The [65-token comparison](CLAIMS.md#observed--9b-attention-boundary)
+currently fails at layer 32. Keep the original tolerance.
 Each run checks both SHA-256 digests before inference. Exit 2 rejects
 usage, 3 rejects projection bytes and 4 rejects a failed base or encoder
 check. Treat any failure or timeout as inconclusive. The probe uses
@@ -557,7 +561,8 @@ reading the base weights, then checks each file's size, shape, digest and
 coordinates. Require exit zero and all five comparison records. Leaving the
 variable unset runs the CPU probe alone. Use the [query capture](CLAIMS.md#sampled--9b-query-replay)
 for `query`, the [nine-row capture](CLAIMS.md#sampled--9b-tile-boundary)
-for `tile-query` and the document capture for the default. A mismatched capture must
+for `tile-query`, the 65-row capture for `boundary-query` and the document
+capture for the default. A mismatched capture must
 return 4 before running any layer. No reference data ships with the
 library. The [refusal test](lab/nine_tests.blood) uses in-memory files.
 

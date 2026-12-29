@@ -1,5 +1,28 @@
 namespace affinity
 
+test "pinned nine query crosses the attention partition" {
+    let tokens = nine_tokens(.BoundaryQuery)
+    assert tokens.ids.len() == 65 && tokens.positions.len() == 65 && !tokens.truncated
+    assert tokens.ids[0..4] == [248077,64,0,16]
+    assert tokens.ids[62..65] == [15,16,17]
+    for i in 0..65 { assert tokens.positions[i] == i }
+    assert attention_chunks(63,63*4096,ENCODE_BYTES)? == 1
+    assert attention_chunks(64,64*4096,ENCODE_BYTES)? == 8
+    assert attention_chunks(65,65*4096,ENCODE_BYTES)? == 8
+    // One score row leaves no room for parallel chunks or packed heads.
+    // Compare the exact 9B head layout with the normal eight-chunk path.
+    provide { std.tasks.PoolTasks } {
+        let q = irregular(65,4096,7,101)?
+        let k = irregular(65,1024,13,103)?
+        let v = irregular(65,1024,17,211)?
+        let serial = full_attention(q,k,v,256,65*4096*4+65*8)?
+        let parallel = full_attention(q,k,v,256,ENCODE_BYTES)?
+        for i in 0..65*4096 {
+            assert serial.values()[i].to_bits() == parallel.values()[i].to_bits()
+        }
+    }
+}
+
 test "pinned nine role selects marker and punctuation together" {
     let q = nine_tokens(.Query)
     let d = nine_tokens(.Document)

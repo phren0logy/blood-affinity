@@ -79,6 +79,12 @@ test "pinned vocabulary smoke" {
         let tail = late.encode(.Query,"a!123456")?
         assert tail.ids == [248077,64,0,16,17,18,19,20,21]
         assert tail.positions == [0,1,2,3,4,5,6,7,8] && !tail.truncated
+        let boundary = late.encode(.Query,"a!12345678901234567890123456789012345678901234567890123456789012")?
+        assert boundary.ids.len() == 65 && !boundary.truncated
+        assert boundary.ids[0..3] == [248077,64,0]
+        for i in 3..65 { assert boundary.ids[i] == 15 + (i-2)%10 }
+        assert boundary.positions.len() == 65
+        for i in 0..65 { assert boundary.positions[i] == i }
         assert late.encode(.Query, "a!")?.ids == [248077,64,0]
         assert late.encode(.Document, "a!")?.positions == [0,1]
         assert late.encode(.Query, " a")?.ids == [248077,264]
