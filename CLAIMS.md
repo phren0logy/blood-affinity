@@ -815,3 +815,37 @@ instructions, 60 allocations each and peak process RSS 11.6 versus
 12.1 MiB. No cumulative bytes or retained model data were measured.
 The capacity gain justified the extra accumulators. No general speedup
 or successful two-document deadline is claimed.
+
+## Observed · One full Unicode document by stage
+
+A [disposable instrumented build](DESIGN.md#document-stage-measurement)
+of 3f5a548 used [these timers](lab/stage_timers.blood) on the shared
+i7-13700K with Blood 0.0.26, O1, four workers and nice 19. The host
+showed no active seat or compiler processes at launch. One document of
+455 copies of U+1D160 filled all 4096 positions, including the marker.
+The result was untruncated, with every position in order and all 128
+components per row finite. Maximum squared-norm error was 2.75e-8.
+
+| Encode stage | Seconds |
+| --- | ---: |
+| Six full-attention kernels | 103.726 |
+| Dense projections across all layers | 30.503 |
+| 96 recurrent head updates | 7.654 |
+| Six causal convolutions including activation | 1.996 |
+| Other work and instrumentation | 2.830 |
+| Total encode | 146.709 |
+
+Within dense, 24 feed-forward gate/up and 12 down projections occupied
+16.737 seconds combined. Six recurrent QKV projections took 4.732 seconds.
+Reads took 1.993 seconds and verified loading 1.682 seconds. Read through
+result took 150.385 seconds with peak process RSS of 4,374,622,208 bytes.
+
+Every full-attention call took 17.25–17.33 seconds in this process. The
+earlier synthetic timing cannot predict this workload. This is a single
+instrumented observation with no matched earlier worker build. It cannot
+establish a regression or identify why the kernel timings differ.
+Fibril reported 23.602 seconds through query completion in a separate
+worker run. Two equal documents would then have under 78.2 seconds each
+before ranking and IPC under the 180-second deadline. That screen does
+not justify changing the worker pin. Keep lexical fallback. No query,
+second document or end-to-end timeout trial ran in this measurement.

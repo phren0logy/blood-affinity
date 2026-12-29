@@ -546,3 +546,27 @@ Reject nonfinite values, absolute coordinate errors above 1e-5 or absolute
 squared-norm errors above 1e-5 evaluated in F64. Negating output [2,126]
 must fail even though it preserves the norm. These are fixture acceptance
 criteria. No shared GPU API or general numerical guarantee follows.
+
+### Document stage measurement
+
+For the isolated Unicode check, use a disposable checkout of 3f5a548
+with [the full-document entry](lab/full_document.blood) and
+[stage timers](lab/stage_timers.blood) copied into affinity/. Use the
+same package capabilities as the profile entry. Replace the nine-digit
+literal in the 455-repeat loop with a single `\u{1D160}`. Run on invented
+inputs only. Keep the model pin, role, numerical checks and token cap.
+
+Rename just the definitions of `dense`, `causal_silu`, `delta_attention`
+and `full_attention` to `inner_dense`, `inner_conv`, `inner_delta` and
+`inner_full`. Leave their call sites intact. In this disposable build add
+`std.sys.Stdio` beside `std.tasks.Tasks` in the needs clauses in cpu,
+layer, recurrent and stack. Build the entry directly with O1 and symbols.
+Use four workers, nice 19 and a 180-second process cap. This measures a
+single document outside the worker. No query or second document is run.
+
+Each timer surrounds only its kernel. The operations are sequential at
+these boundaries, so elapsed nanoseconds can be summed by label. Dense
+labels give input and output width. Only the feed-forward projections
+use width 3584. The unassigned remainder includes instrumentation,
+tokenization, lookup, normalization, rotations, residuals, gate work,
+head extraction and assembly, final projection and validation.
