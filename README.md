@@ -87,7 +87,7 @@ The last command downloads a pinned version of the library.
 ```sh
 blood new encode_demo
 cd encode_demo
-blood pkg add github:phren0logy/blood-affinity@7acff294a3ef06b8215fa3016859cc94ef1746b0 --path affinity --caps Scheduler
+blood pkg add github:phren0logy/blood-affinity@6687516dfeaafeb1b9f8e8c37b5abb09a8bca931 --path affinity --caps Scheduler
 ```
 
 `--caps Scheduler` lets Affinity use several processor threads. Without it,
@@ -140,6 +140,12 @@ pass both sets of vectors to a ranking library such as
 
 Keep the loaded model if you have more text to encode. Loading is the slow part
 for short text.
+
+If every input must fit, call `model.prepare_complete(role, text)?` for
+the question and each distinct passage first. Stop on `.None` if any input
+would be cut off. Otherwise pass each saved input to
+`model.encode_prepared(move input)?` in the task pool. This checks the
+whole request before inference and tokenizes each input once.
 
 ### If it fails
 
