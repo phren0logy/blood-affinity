@@ -41,6 +41,28 @@ priv fn deciding_digit(late: Late, role: Role) fails { TokenError } {
     assert clipped.truncated && clipped.ids == exact.ids && clipped.positions == exact.positions
 }
 
+priv fn masked_prefix(late: Late) fails { TokenError } {
+    // Unlike repeated !, these alternating marks stay separate in the pinned vocabulary.
+    let marks = std.text.repeat("!@",2047)
+    let beyond = "${marks}!x"
+    assert "q\np1 $beyond\n".len() == 4102
+    assert complete_count(late,beyond) == 4097
+    assert (try late.encode(.Document,beyond)) is .Err(.EmptyInput)
+
+    // The first control fills the token budget. The second fills the worker frame.
+    for (length,bytes) in [(4094u64,4101u64),(4089,4096)] {
+        let prefix = marks[..length]
+        let text = "${prefix}x"
+        assert "q\np1 $text\n".len() == bytes
+        let doc = late.encode(.Document,text)?
+        assert !doc.truncated && doc.ids[0] == 248078
+        assert doc.ids.len() == text.len()+1 && doc.ids[text.len()] == 87
+        for i in 0..prefix.len() { assert doc.ids[i+1] == if i%2 == 0 { 0 } else { 31 } }
+        assert doc.positions == [0,text.len()]
+        assert (try late.encode(.Document,prefix)) is .Err(.EmptyInput)
+    }
+}
+
 priv fn worker_boundaries(move late: Late) needs { std.tasks.Tasks } fails { TokenError, TensorError, MatrixError, GateError, EmbeddingError, ProjectionError } {
     // Fibril sends only the untagged query and framed passages.
     // Oversized requests exercise individual fields only, never the pipe.
@@ -93,10 +115,21 @@ priv fn worker_boundaries(move late: Late) needs { std.tasks.Tasks } fails { Tok
         catch { MatrixError.RowOutOfBounds => true, _ => ? }
 }
 
+priv fn pinned_vocabulary() -> Vec<u8> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let data = std.sys.Fs.read(".affinity-lab/tokenizer.json")?
+    assert std.text.to_hex(std.crypto.sha256(data).to_vec()) == "a171436d73b1d30b9ba99ff6b7f15efcf45cf428b6ff908842286a8057030b1c"
+    move data
+}
+
+test "pinned vocabulary distinguishes masked prefix from worker frame overflow" {
+    provide { std.sys.Host } {
+        masked_prefix(Late.load(pinned_vocabulary()?)?)?
+    }
+}
+
 test "pinned vocabulary smoke" {
     provide { std.sys.Host } {
-        let data = std.sys.Fs.read(".affinity-lab/tokenizer.json")?
-        assert std.text.to_hex(std.crypto.sha256(data).to_vec()) == "a171436d73b1d30b9ba99ff6b7f15efcf45cf428b6ff908842286a8057030b1c"
+        let data = pinned_vocabulary()?
         let source = std.json.Cursor.new(data)
         let root = (source.next_doc() ?? { fail TokenError.InvalidVocabulary }) ?? { fail TokenError.InvalidVocabulary }
         assert root.field("normalizer")?.field("type")?.as_str()? == "NFC"

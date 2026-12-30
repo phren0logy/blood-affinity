@@ -226,6 +226,36 @@ at the tokenizer boundary. It does not assume callers preserve whitespace.
 The count uses Affinity's own splitting and merging rules and establishes
 no independent numerical parity.
 
+### Observed · A document with only punctuation before the cutoff
+
+The [native tokenizer probe](lab/tokenizer_tests.blood) at blob `ded7df7`
+used Blood 0.0.26 on Linux x86-64. Alternate `!` and `@` starting with `!`
+so each mark stays a separate masked ID (0 or 31). Append `x` (ID 87).
+The request `q\np1 <document>\n` adds six bytes. Positions include the
+document marker at zero.
+
+| Marks before x | Request bytes | Blood tokenizer result |
+| ---: | ---: | --- |
+| 4,089 | 4,096 | Keeps positions 0 and 4,090 |
+| 4,094 | 4,101 | Keeps positions 0 and 4,095 |
+| 4,095 | 4,102 | `EmptyInput` |
+
+In the last row the marker and marks fill the token budget. The
+[Blood tokenizer](affinity/late.blood) clips away the only scoreable
+character and refuses a marker alone. Allowing that result when truncated
+in a disposable build failed the `EmptyInput` assertion. Removing `x`
+from either shorter control also gave `EmptyInput`.
+
+By inspection, given these IDs, the [ONNX worker's tokenizer](https://github.com/phren0logy/blood-fibril/blob/7a8736c6993b7a58ac8ca4b09e8f85d0d24064a6/lab/onnx/src/main.rs#L116-L139)
+keeps the same positions on the first two rows but checks length before
+masking, so the last gives `TooLong`. Only the first request fits the
+[Blood](https://github.com/phren0logy/blood-fibril/blob/fe3362c51e1923b2cfe9f1c5dbe5c9b025319173/lab/worker/main.blood#L60-L87)
+and [ONNX](https://github.com/phren0logy/blood-fibril/blob/7a8736c6993b7a58ac8ca4b09e8f85d0d24064a6/lab/onnx/src/main.rs#L48-L55)
+workers' byte limit. The diagnostic difference cannot produce partial
+scores for this example. No ONNX execution, inference or picker state
+was tested. Replay the [optional probe](DESIGN.md#late-tokenizer-milestone)
+with `-k 'masked prefix'`.
+
 ## Observed · Rejecting truncation before CPU inference
 
 On Linux x86-64 with native Blood 0.0.26, the [pinned probe](lab/tokenizer_tests.blood)
