@@ -2,7 +2,7 @@
 
 Use the [current release](AGENTS.md#affinity-workflow) and run
 `blood run workflow.main -- verify`. The unpinned workspace was checked
-on 2026-12-29 with the default Blood 0.0.26 (#9278c48e) and first-party
+on 2026-12-29 with the default Blood 0.0.27 (#b574eb11) and first-party
 regex locked in [package.lock](package.lock). Compiler versions below
 identify the runs that produced the evidence. Local source revisions
 by Git blob follow.
@@ -63,8 +63,8 @@ The [replay instructions](lab/oath/README.md) include a counterexample
 at ID 15. Generation and replay both refuted the changed boundary.
 
 This covers the x86-64 Linux BIR 32 translation from Oath's embedded
-Blood 0.0.26 (`5e39bf1d`, image `ab760444`). The installed compiler
-reports `9278c48e`. The proof does not certify its native code, the
+Blood 0.0.26 (`5e39bf1d`, image `ab760444`). The current Blood 0.0.27
+translation remains unverified. The proof does not certify native code, the
 mapping of bytes to token IDs, the vocabulary or the full tokenizer.
 
 ## Observed · Token matrix element count
