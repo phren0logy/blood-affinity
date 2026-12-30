@@ -24,13 +24,36 @@ pub fn LateCpu.load(move base: Vec<u8>, move dense: Vec<u8>, tokenizer: [u8]) ->
     LateCpu { stack: pinned_stack(move base,move dense)?, tokenizer: Late.load(tokenizer)? }
 }
 
+/// Complete input from the pinned tokenizer, including its role and retained positions.
+pub struct CompleteInput {
+    priv role: Role
+    priv tokens: TokenSequence
+}
+
+/// Prepare all inputs before inference when any truncation invalidates the request.
+/// None means the role's token limit was exceeded. Invalid text still fails.
+pub fn LateCpu.prepare_complete(model: LateCpu, role: Role, text: str) -> Option<CompleteInput> fails { TokenError } {
+    let tokens = model.tokenizer.encode(role,text)?
+    if tokens.truncated { return .None }
+    .Some(CompleteInput { role, tokens: move tokens })
+}
+
+/// Consume the complete input without tokenizing again.
+pub fn LateCpu.encode_prepared(model: LateCpu, move input: CompleteInput) -> Embedding needs { std.tasks.Tasks } fails { TensorError, MatrixError, GateError, EmbeddingError, ProjectionError } {
+    encode_tokens(model.stack,input.role,move input.tokens)?
+}
+
 /// Encode raw Unicode text. Preserve token positions before document punctuation filtering.
 pub fn LateCpu.encode(model: LateCpu, role: Role, text: str) -> Embedding needs { std.tasks.Tasks } fails { TokenError, TensorError, MatrixError, GateError, EmbeddingError, ProjectionError } {
     let tokens = model.tokenizer.encode(role,text)?
+    encode_tokens(model.stack,role,move tokens)?
+}
+
+priv fn encode_tokens(stack: Stack, role: Role, move tokens: TokenSequence) -> Embedding needs { std.tasks.Tasks } fails { TensorError, MatrixError, GateError, EmbeddingError, ProjectionError } {
     let info = Metadata {
         role, positions: move tokens.positions, truncated: tokens.truncated,
         model_revision: "7bba8e7cf2075dec747fa8557f41eb90e70361ed",
         space_id: "pplx-embed-v2-late-0.6b:7bba8e7cf2075dec747fa8557f41eb90e70361ed:affinity-bidir-nfc9-v2"
     }
-    run_stack(model.stack,tokens.ids,move info,ENCODE_BYTES)?
+    run_stack(stack,tokens.ids,move info,ENCODE_BYTES)?
 }

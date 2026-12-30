@@ -1,6 +1,6 @@
 namespace affinity
 
-priv fn worker_boundaries(late: Late) fails { TokenError } {
+priv fn worker_boundaries(move late: Late) needs { std.tasks.Tasks } fails { TokenError, TensorError, MatrixError, GateError, EmbeddingError, ProjectionError } {
     // Fibril sends only the untagged query and framed passages.
     // Oversized requests exercise individual fields only, never the pipe.
     let query = "move café"
@@ -31,6 +31,27 @@ priv fn worker_boundaries(late: Late) fails { TokenError } {
     assert overflow.truncated && overflow.ids == full.ids && overflow.positions == full.positions
     let retry = late.encode(.Document, body)?
     assert !retry.truncated && retry.ids == full.ids && retry.positions == full.positions
+
+    let passage = "move $body 1"
+    let request = "move 1\np1 move\np2 $passage\n"
+    assert request.len() == 1846
+    let before = late.encode(.Document, "move $body")?
+    let after = late.encode(.Document, passage)?
+    assert before.truncated && after.truncated
+    assert before.ids == after.ids && before.positions == after.positions
+
+    // This tiny table cannot contain either role ID. Reaching lookup fails.
+    let model = LateCpu { stack: toy_stack(1,0.0,1.0)?, tokenizer: move late }
+    assert model.prepare_complete(.Query,"move 1")? is .Some
+    assert model.prepare_complete(.Document,"move")? is .Some
+    for text in [passage, "${body}1"] {
+        assert model.prepare_complete(.Document,text)? is .None
+        assert try { let _ = model.encode(.Document,text)?; false }
+            catch { MatrixError.RowOutOfBounds => true, _ => ? }
+    }
+    let .Some(exact) = model.prepare_complete(.Document,body)? else { assert false; return }
+    assert try { let _ = model.encode_prepared(move exact)?; false }
+        catch { MatrixError.RowOutOfBounds => true, _ => ? }
 }
 
 test "pinned vocabulary smoke" {
@@ -48,7 +69,6 @@ test "pinned vocabulary smoke" {
         }
         assert count == 35
         let late = Late.load(data)?
-        worker_boundaries(late)?
         // tokenizers 0.23.3, pinned tokenizer.json, add_special_tokens=false.
         // Compare content IDs independently of Affinity's role and mask rules.
         let cases: Vec<(str, Vec<u64>)> = [
@@ -132,5 +152,6 @@ test "pinned vocabulary smoke" {
         let result = late.encode_pieces(.Document, pieces)?
         assert result.ids == [248078,64,0,264,2834,729,933]
         assert result.positions == [0,1,3,4,5,6]
+        provide { std.tasks.PoolTasks } { worker_boundaries(move late)? }
     }
 }

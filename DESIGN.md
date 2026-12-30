@@ -103,6 +103,15 @@ buffer into the embedding avoids another payload copy as token counts grow.
 The generic matrix accepts other widths for independent experiments.
 LateCpu fixes the configuration in code and checks three file identities.
 
+The optional Fibril Blood worker needs all passages intact. Checking
+`metadata().truncated` after `encode` pays for the retained prefix and
+any earlier inputs. The caller can instead prepare the whole request
+with `prepare_complete` after loading. Only a complete token sequence
+becomes an opaque `CompleteInput`. It carries the role, IDs and positions
+so the caller cannot substitute a different role or supply unchecked IDs.
+`encode_prepared` consumes that input through the same stack as `encode`.
+Fibril owns deduplication, ordering and the decision to abandon the request.
+
 ## Performance and later experiments
 
 Keep a scalar CPU reference. Compare SIMD and parallel implementations on

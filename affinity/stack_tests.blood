@@ -198,5 +198,20 @@ test "CPU retry after a late zero projection keeps only the new document rows" {
         let query: Vec<f32> = [1.0,1.0]
         assert next.matrix().values() == document.view_of()
         assert first.matrix().values() == query.view_of()
+        let .Some(doc) = model.prepare_complete(.Document,"!ba")? else { assert false; return }
+        let prepared = model.encode_prepared(move doc)?
+        assert prepared.metadata().role is .Document && !prepared.metadata().truncated
+        assert prepared.metadata().positions == next.metadata().positions
+        assert prepared.matrix().values() == document.view_of()
+        let long = ""
+        for _ in 0..1024 { long.push("b") }
+        assert (try model.prepare_complete(.Query,"$long[D] ")) is .Err(.SpecialToken)
+        assert model.prepare_complete(.Query,long)? is .None
+        let prefix = model.encode(.Query,long)?
+        assert prefix.metadata().truncated && prefix.matrix().rows() == 1024
+        let .Some(q) = model.prepare_complete(.Query,long[..1023])? else { assert false; return }
+        let exact = model.encode_prepared(move q)?
+        assert exact.metadata().role is .Query && !exact.metadata().truncated
+        assert exact.matrix().values() == prefix.matrix().values()
     }
 }

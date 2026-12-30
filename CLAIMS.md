@@ -203,6 +203,26 @@ IDs and positions with the flag clear. The
 [worker](https://github.com/phren0logy/blood-fibril/blob/1f05ca49cf263263a826a6515a9734d36010047c/lab/worker/main.blood#L76-L89)
 checks this flag before ranking. This probe ran only the tokenizer.
 
+## Observed · Rejecting truncation before CPU inference
+
+On Linux x86-64 with native Blood 0.0.26, the [pinned probe](lab/tokenizer_tests.blood)
+at blob `039542d` used [LateCpu](affinity/cpu.blood) blob `15473ae` with
+a tiny table missing both role IDs. The 1,846-byte request had query
+`move 1`, first passage `move` and second passage `move ` followed by 455
+copies of U+1D160 and ` 1`. Removing the suffix left identical clipped IDs
+and positions. Preparing the first two fields succeeded. The second
+passage and the 1,821-byte overflow above returned `.None`. Ordinary
+`encode` reached table lookup and failed with `RowOutOfBounds` on both.
+The 1,820-byte exact fit reached that same lookup via `encode_prepared`.
+Removing the truncation guard in a disposable copy failed the intended
+`.None` assertion.
+
+The [synthetic CPU test](affinity/stack_tests.blood) at blob `e441878`
+checked document masking, query role, reserved marker rejection beyond
+the limit and identical vectors for a complete query and its longer
+counterpart clipped by ordinary `encode`. These checks cover the producer.
+They exclude trained weights, worker adoption and timing.
+
 ## Observed · Scalar projection
 
 Blood 0.0.26, [projection](affinity/projection.blood) blob
