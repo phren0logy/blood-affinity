@@ -733,6 +733,29 @@ newer composition and reordering by ID. This establishes conformance on
 the corpus. Upstream tokenizer
 execution and regex category parity remain open.
 
+## Observed · Worker text and source ranges
+
+On Linux with native Blood 0.0.27, the [pinned tokenizer test](lab/tokenizer_tests.blood)
+over eb68aed (probe blob `fb2cfc5e`) checked both roles. U+11935 U+11930
+and U+11938 kept eight and four content IDs respectively. Forcing their
+newer composition in a disposable copy failed the ID assertion. In contrast,
+`e` plus U+0301 and `é` took three and two UTF-8 bytes but each produced
+ID 933 at position 1 after the marker. Token positions cannot recover
+source byte ranges. Replay the [optional probe](DESIGN.md#late-tokenizer-milestone)
+with `-k 'worker spellings'`.
+
+[Fibril prepares the request](https://github.com/phren0logy/blood-fibril/blob/b0711d18028ffcc47743c676d14ef62c27dd2502/fibril/semantic.blood#L18-L34)
+by removing the scope tag, trimming the query and flattening passage line
+breaks. It keeps source locations separately. A disposable copy of its
+[Blood worker](https://github.com/phren0logy/blood-fibril/blob/b0711d18028ffcc47743c676d14ef62c27dd2502/lab/worker/main.blood)
+kept the stdin parser and document grouping and replaced model loading and
+scoring with tokenizer assertions. With either Dives Akuru spelling as query,
+p1 holding the pair and p2 the single character, only the corresponding
+passage matched the query's content IDs. A separate five-passage check
+sent the pair, single character, decomposed and composed é, then the pair
+again. Only the exact repeat reused a slot (`0,1,2,3,0`). This checks the
+worker boundary without inference or ranking.
+
 ## Observed · Direct scalar comparison
 
 The [same driver](lab/profile.blood) (blob `1557ee6d`) ran against d066906

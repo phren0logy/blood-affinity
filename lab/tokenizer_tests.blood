@@ -121,6 +121,29 @@ priv fn pinned_vocabulary() -> Vec<u8> needs { std.sys.Fs } fails { std.sys.IoEr
     move data
 }
 
+test "worker spellings keep token positions separate from source bytes" {
+    provide { std.sys.Host } {
+        let late = Late.load(pinned_vocabulary()?)?
+        // Dives Akuru arrived after Unicode 9. The pair and single vowel
+        // remain distinct. Both spellings of é normalize to one token.
+        let cases: Vec<(str,u64,Vec<u64>)> = [
+            ("\u{11935}\u{11930}",8,[172,239,97,113,172,239,97,108]),
+            ("\u{11938}",4,[172,239,97,116]),
+            ("e\u{301}",3,[933]),
+            ("é",2,[933])
+        ]
+        for (text,bytes,ids) in cases {
+            assert text.len() == bytes
+            let q = late.encode(.Query,text)?
+            let d = late.encode(.Document,text)?
+            assert q.ids[1..] == ids && d.ids[1..] == ids
+            assert !q.truncated && !d.truncated
+            assert d.positions.len() == ids.len()+1 && q.positions == d.positions
+            for i in 0..d.positions.len() { assert d.positions[i] == i }
+        }
+    }
+}
+
 test "pinned vocabulary distinguishes masked prefix from worker frame overflow" {
     provide { std.sys.Host } {
         masked_prefix(Late.load(pinned_vocabulary()?)?)?
