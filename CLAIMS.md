@@ -179,6 +179,30 @@ The hand-derived vocabulary IDs for separate pieces `a`, `!`, ` a`,
 each role prefix. No reference runtime or model ran. Raw-text equivalence,
 truncation direction and reference mask parity remain open.
 
+## Observed · Worker bytes and document tokens
+
+[Fibril](https://github.com/phren0logy/blood-fibril/blob/1f05ca49cf263263a826a6515a9734d36010047c/fibril/semantic.blood#L28-L34)
+limits the whole request to 4,096 UTF-8 bytes, including IDs and newlines.
+[Affinity](affinity/late.blood) counts each field separately, including its
+role marker, up to 1,024 query IDs or 4,096 document IDs.
+
+The [native probe](lab/tokenizer_tests.blood) at blob
+`dd3eeb49085cbd55dc1c63df2c3a35c56083dbf8` passed on Linux x86-64 with
+Blood 0.0.26, tokenizer implementation `9b7067a` and the
+[pinned vocabulary](DESIGN.md#late-tokenizer-milestone). With query and
+second passage both `move café` and first passage `move ` followed by
+4,062, 4,063 or 4,064 copies of `x`, the requests measured 4,096, 4,097
+and 4,098 bytes. Only the first fits the pipe budget. Encoding the fields
+directly gave 511, 511 and 512 first-passage IDs and three IDs each for
+the other fields, all untruncated.
+
+Conversely, 455 copies of U+1D160 occupied 1,820 bytes and filled all
+4,096 document positions. Appending `1` set `truncated` with the same IDs
+and positions. Retrying the original on the same tokenizer returned those
+IDs and positions with the flag clear. The
+[worker](https://github.com/phren0logy/blood-fibril/blob/1f05ca49cf263263a826a6515a9734d36010047c/lab/worker/main.blood#L76-L89)
+checks this flag before ranking. This probe ran only the tokenizer.
+
 ## Observed · Scalar projection
 
 Blood 0.0.26, [projection](affinity/projection.blood) blob

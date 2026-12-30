@@ -1,5 +1,38 @@
 namespace affinity
 
+priv fn worker_boundaries(late: Late) fails { TokenError } {
+    // Fibril sends only the untagged query and framed passages.
+    // Oversized requests exercise individual fields only, never the pipe.
+    let query = "move café"
+    let q = late.encode(.Query, query)?
+    let second = late.encode(.Document, query)?
+    assert q.ids[1..] == second.ids[1..]
+    assert q.ids.len() == 3 && second.ids.len() == 3
+    assert !q.truncated && !second.truncated
+    let first = "move "
+    for _ in 0..4062 { first.push("x") }
+    for size in 4096..4099 {
+        let wire = "$query\np1 $first\np2 $query\n"
+        assert wire.len() == size
+        let doc = late.encode(.Document, first)?
+        assert !doc.truncated
+        assert doc.ids.len() == [511u64,511,512][size-4096]
+        first.push("x")
+    }
+
+    // This shorter input fills the document budget after normalization.
+    let body = ""
+    for _ in 0..455 { std.text.push_scalar(mut body, 0x1D160) }
+    assert body.len() == 1820
+    let full = late.encode(.Document, body)?
+    assert full.ids.len() == 4096 && !full.truncated
+    assert full.positions.len() == 4096
+    let overflow = late.encode(.Document, "${body}1")?
+    assert overflow.truncated && overflow.ids == full.ids && overflow.positions == full.positions
+    let retry = late.encode(.Document, body)?
+    assert !retry.truncated && retry.ids == full.ids && retry.positions == full.positions
+}
+
 test "pinned vocabulary smoke" {
     provide { std.sys.Host } {
         let data = std.sys.Fs.read(".affinity-lab/tokenizer.json")?
@@ -15,6 +48,7 @@ test "pinned vocabulary smoke" {
         }
         assert count == 35
         let late = Late.load(data)?
+        worker_boundaries(late)?
         // tokenizers 0.23.3, pinned tokenizer.json, add_special_tokens=false.
         // Compare content IDs independently of Affinity's role and mask rules.
         let cases: Vec<(str, Vec<u64>)> = [
