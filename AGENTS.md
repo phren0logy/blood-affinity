@@ -26,6 +26,19 @@ It performs a frozen fetch, check, uncached tests and lint. Affinity ships
 a library. Add build steps for any future binaries. Update [CLAIMS.md](CLAIMS.md)
 when changing guarantees or their evidence.
 
+At significant feature milestones and before release, compare the
+[README tour](README.md#affinity) with the shipped workflow. Refresh it
+when a key capability deserves showing or the story could mislead a newcomer.
+Reuse the verified film when the workflow is unchanged.
+
+Use Bloodshot to tell one short story with verified, invented examples.
+Show which steps belong to Affinity and which belong to the caller. Keep
+editable sources private. Check playback of the inline WebP for readability
+without sound, the reduced-motion PNG and alt text for accuracy, and the
+linked MP4 for picture and original sound. Commit and push verified updates
+promptly, compare the files downloaded from GitHub byte for byte with the
+local copies, and share both the README and direct MP4 links.
+
 Before work and again before release, check [official Blood releases](https://github.com/anomalyco/blood/releases)
 including prereleases and run `blood update --check`. Install the newest
 published release immediately and make it the default. Check `blood toolchain list`
