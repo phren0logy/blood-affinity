@@ -1238,6 +1238,17 @@ matrix. Both neighbors matched, the previous readback failed the control
 and the next valid input passed. A unit-length check alone misses this
 case.
 
+The [native regression](affinity/signed_projection_tests.blood) over
+43aa5f2 (test blob `2a9298c7`, Blood 0.0.26 #9278c48e) also compares
+two valid projections. Using −2⁻²⁶ alone in column 0 reverses the
+three-term residual's direction in the middle row. Both outputs pass
+[`Embedding.new`](affinity/embedding.blood). The test helper `signed_match`
+accepts the negative result against itself and rejects it against the
+positive reference. Skipping the middle row in a disposable copy failed
+that rejection assertion. This comparison runs only in tests. The CPU
+path rejects exact cancellation before returning an embedding for scoring.
+It has no second reference for checking the direction of supplied unit rows.
+
 ### Sampled · Reduction order and device checks
 
 The [f32 reduction test](affinity/signed_projection_tests.blood) over

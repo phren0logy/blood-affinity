@@ -82,6 +82,11 @@ test "signed projection rejects exact cancellation but keeps a small residual" {
     let residual = signed_projection([1.0,tiny,-1.0])?
     let unit = signed_projection([1.0])?
     assert residual.matrix().values() == unit.matrix().values()
+    // The negative residual also passes Embedding.new. Only the middle row changes.
+    let opposite = signed_projection([-tiny])?
+    let candidate = opposite.matrix().values()
+    assert signed_match(candidate,candidate)
+    assert !signed_match(candidate,residual.matrix().values())
 }
 
 test "signed projection checks every normalized coordinate against ideal fractions" {
