@@ -203,6 +203,29 @@ IDs and positions with the flag clear. The
 [worker](https://github.com/phren0logy/blood-fibril/blob/1f05ca49cf263263a826a6515a9734d36010047c/lab/worker/main.blood#L76-L89)
 checks this flag before ranking. This probe ran only the tokenizer.
 
+### Observed · How many IDs the final digit costs
+
+The [tour examples](README.md#how-the-examples-work) use long inputs that
+already exceed the limit before the space and final `1`. The [optional
+probe](lab/tokenizer_tests.blood) at blob `bd1bc43` counted every piece
+with the pinned tokenizer on Linux x86-64, native Blood 0.0.26. These
+counts include the role marker and exclude request framing.
+
+| Long field | Copies of U+1D160 after `move ` | Before adding ` 1` | With ` 1` | Limit | IDs omitted |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Query | 114 | 1,028 | 1,030 | 1,024 | 6 |
+| Document | 455 | 4,097 | 4,099 | 4,096 | 3 |
+
+To isolate the digit, remove one symbol and insert four `2` digits
+for the query or seven for the document immediately before the final
+space. Each field then fits exactly through that space (ID 220).
+Adding `1` sets the truncation flag while leaving all IDs and positions
+unchanged. Removing just that digit from the overflow call in a disposable
+copy failed the flag assertion. This control preserves the trailing space
+at the tokenizer boundary. It does not assume callers preserve whitespace.
+The count uses Affinity's own splitting and merging rules and establishes
+no independent numerical parity.
+
 ## Observed · Rejecting truncation before CPU inference
 
 On Linux x86-64 with native Blood 0.0.26, the [pinned probe](lab/tokenizer_tests.blood)

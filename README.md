@@ -51,6 +51,8 @@ passages tie and A comes first. With it, B matches both terms and comes
 first. The same thing happens if the long text is the question instead.
 In [both tests](https://github.com/phren0logy/blood-avidity/blob/6b4ae577b70815bbca5757fafb8a316ed29f5d2e/lab/interop/joint/unicode.blood),
 the model would see the same token IDs with or without that last digit.
+Both long texts [already exceed the token limit](CLAIMS.md#observed--how-many-ids-the-final-digit-costs)
+before the final digit. It matters because it changes the word search.
 
 Fibril’s optional Blood worker loads the model, then checks that the
 question and each distinct passage fit. If one is too long, the worker
