@@ -2,11 +2,11 @@
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/affinity.png">
-  <img src="docs/media/affinity.webp" width="960" alt="Affinity turns ‘Where can I swim?’ and passages about pool hours and towel sales into lists of numbers locally. With invented vectors, the app adds each question vector’s best match and gets 2 for pool hours and 1 for towels.">
+  <img src="docs/media/affinity.webp" width="960" alt="With invented vectors, the app scores pool hours 2 and towels 1 for ‘Where can I swim?’ A second search shows why Fibril stops before inference when the final 1 in ‘move … 1’ would be lost. You can retry word search on the full text.">
 </picture>
 
-[Watch with sound (MP4, 20 seconds, 2.9 MB)](docs/media/affinity.mp4?raw=true)
-· [Follow the example with invented vectors](DESIGN.md#shared-synthetic-examples)
+[Watch with sound (MP4, 25 seconds, 2.9 MB)](docs/media/affinity.mp4?raw=true)
+· [Follow the examples](#how-the-examples-work)
 
 Affinity runs a small language model on your own processor and turns text into
 **vectors**, lists of numbers that represent its meaning. Another program can
@@ -26,6 +26,38 @@ It needs no graphics card.
 | [Check the library](#try-the-embedding-contract) | Git, Blood and the build tools for your platform |
 | [Turn text into vectors](#opt-in-cpu-inference) | Also 2.4 GB of model files. Peak memory was about 4.4 GB in our runs. |
 | [Score one question against one passage](lab/PAIR.md) | A different, 91 MB model. Plain ASCII text only. |
+
+## How the examples work
+
+Imagine searching for **Where can I swim?** Your app supplies the question
+and two passages. Affinity turns pieces of each text into lists of numbers.
+The film uses [invented vectors](DESIGN.md#shared-synthetic-examples) with
+two numbers each so you can check the arithmetic. The real model uses 128.
+
+| Text | Example vectors | Best matches for the two question vectors |
+| --- | --- | --- |
+| Where can I swim? | `[1,0]` and `[0,1]` | — |
+| The pool opens at six. | `[1,0]` and `[0,1]` | 1 + 1 = 2 |
+| Towels are on sale. | `[1,0]` | 1 + 0 = 1 |
+
+The app finds each question vector’s best match in a passage and adds
+the two scores. In this example only, the two different vectors score
+zero against each other. The pool passage matches both question vectors.
+
+**What if the last digit gets cut off?** In a separate word search for
+`move 1`, passage A says `move` and passage B says `move … 1`. The dots
+stand for a long run of musical symbols. Without the final digit the
+passages tie and A comes first. With it, B matches both terms and comes
+first. The same thing happens if the long text is the question instead.
+In [both tests](https://github.com/phren0logy/blood-avidity/blob/6b4ae577b70815bbca5757fafb8a316ed29f5d2e/lab/interop/joint/unicode.blood),
+the model would see the same token IDs with or without that last digit.
+
+Fibril’s optional Blood worker loads the model, then checks that the
+question and each distinct passage fit. If one is too long, the worker
+[stops before inference](CLAIMS.md#observed--worker-refusal-before-the-first-lookup),
+the step that computes vectors. It returns no scores. The app decides
+what to offer next. In Fibril you can explicitly retry word search on
+the full original text.
 
 ## Try the embedding contract
 
