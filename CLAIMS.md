@@ -14,6 +14,31 @@ by Git blob follow.
 | [Matrix tests](affinity/lib_tests.blood) | `3f3009a4c23b43b4848003ecf40f0b38b577555c` |
 | [Embedding tests](affinity/embedding_tests.blood) | `b0f2516234f9fe4c94b2a59e7c948e0eb7b420e7` |
 
+## Sampled · Blood 0.0.27 behavior
+
+Native Linux checks over 26dbdc8 used Blood 0.0.27 (#b574eb11).
+The [NFC test](affinity/nfc_tests.blood) uses the new Unicode 18
+`std.text.compose` and `combining_class` as controls. They compose
+U+11935 and U+11930 into U+11938 and assign class 220 to U+08D3.
+The pinned Unicode 9 encoder keeps the pair separate and treats U+08D3
+as a starter. Replacing its tables would change model inputs.
+The [scanner](affinity/late.blood) uses Unicode categories through
+`regex.pattern_unicode`. It never requests a PCRE script property.
+The [mixed-script test](affinity/late_tests.blood) keeps あーア together
+and separates the following digit.
+
+The [synthetic MiniLM test](affinity/bert_tests.blood) calls `score` with
+zero embeddings, no transformer blocks and a classifier reading lane zero.
+It rejects classifier overflow. After restoring the classifier it checks
+the f32 result of f64 tanh at both signs of zero, 2⁻²⁰, 1 and 20 by
+numeric equality. Removing tanh in a disposable copy failed at −1.
+GELU calls f64 erfc, outside the changed f32 path. These checks need
+native task support and establish no trained-model parity.
+
+The [9B lab](lab/nine_tests.blood) passed its synthetic role, replay
+refusal and 65-row attention tests. Serial and parallel outputs agreed
+bit for bit. No model files or GPU were used for these checks.
+
 ## Observed · Projection refusal in Fibril's optional worker
 
 The [worker](https://github.com/phren0logy/blood-fibril/blob/b785d981c4c8328d83a486d8376655d16d6a34eb/lab/worker/main.blood)

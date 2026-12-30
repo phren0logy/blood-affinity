@@ -52,8 +52,12 @@ test "NFC handles Hangul, singletons and composition exclusions" {
 
 test "NFC stays on Unicode 9" {
     // U+11938 and its decomposition arrived in Unicode 13.
+    let .Some(composed) = std.text.compose(std.text.Char(0x11935),std.text.Char(0x11930)) else { assert false; return }
+    let cp: u32 = composed
+    assert cp == 0x11938
     check([0x11935, 0x11930], [0x11935, 0x11930])
     // U+08D3 gained class 220 in Unicode 11. Here it is an unassigned starter.
+    assert std.text.combining_class(std.text.Char(0x8D3)) == 220
     check([113, 0x301, 0x8D3], [113, 0x301, 0x8D3])
 }
 

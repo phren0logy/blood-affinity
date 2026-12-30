@@ -85,6 +85,8 @@ test "ASCII scanner preserves every byte and isolates contractions digits and wh
 }
 
 test "Unicode scanner preserves combining marks and separates multibyte numbers" {
+    // U+30FC is a modifier letter shared by Hiragana and Katakana.
+    check_pieces("あーア1ーz", ["あーア", "1", "ーz"])?
     // Scan original bytes directly, before any normalization.
     check_pieces("é  é가١２!\r\n中", ["é", " ", " é가", "١", "２", "!\r\n", "中"])?
 }
