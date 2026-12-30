@@ -257,6 +257,5 @@ See the [vector format](DESIGN.md#embedding-contract-v1),
 
 ## License
 
-[MIT](LICENSE) © 2026 Andrew Nanton. The [Blood skill](.agents/skills/blood/LICENSE)
-has its own MIT notice. Model weights are distributed separately under
+[MIT](LICENSE) © 2026 Andrew Nanton. Model weights are distributed separately under
 their respective terms.

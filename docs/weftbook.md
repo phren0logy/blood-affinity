@@ -74,9 +74,8 @@ a caller needs it.
   to stdout and diagnostics to stderr. Document nonzero exits for refusal,
   partial work and uncertain outcomes separately from usage errors.
 - Follow the [compiler update procedure](../AGENTS.md#affinity-workflow)
-  before work and release. Use the newest official Blood release including
-  prereleases as the unpinned default. Refresh the entire skill from that
-  release without local edits. A project skill grants no access.
+  during coordinated upgrades. Use the newest official Blood release including
+  prereleases as the unpinned default. Use the installed compiler's skill. A project skill grants no access.
   Link this guide, state scope and approval steps, and show tested commands
   including a refusal and recovery. Call the existing interface.
 - For a real MCP client, evaluate `mcp` and `mcp.stdio` first. Enforce
