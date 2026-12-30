@@ -1,5 +1,13 @@
 # Affinity
 
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/affinity.png">
+  <img src="docs/media/affinity.webp" width="960" alt="Affinity turns ‘Where can I swim?’ and passages about pool hours and towel sales into lists of numbers locally. With invented vectors, the app adds each question vector’s best match and gets 2 for pool hours and 1 for towels.">
+</picture>
+
+[Watch with sound (MP4, 20 seconds, 2.9 MB)](docs/media/affinity.mp4?raw=true)
+· [Follow the example with invented vectors](DESIGN.md#shared-synthetic-examples)
+
 Affinity runs a small language model on your own processor and turns text into
 **vectors**, lists of numbers that represent its meaning. Another program can
 compare the vectors of a question and a passage to judge how well they match.
