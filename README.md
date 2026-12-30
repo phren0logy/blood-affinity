@@ -176,10 +176,11 @@ You can use Affinity independently of these two projects.
   match for each token of the question.
 - [Fibril](https://github.com/phren0logy/blood-fibril) is a catalogue that tags
   files and searches notes the user allows. Its optional
-  [Blood model program](https://github.com/phren0logy/blood-fibril/blob/cc1ebce6c465bec93e65bf74725bf502f7d2117b/lab/worker/main.blood)
-  encodes permitted passages with Affinity and ranks them with Avidity. It
-  [rejects the whole request](https://github.com/phren0logy/blood-fibril/blob/cc1ebce6c465bec93e65bf74725bf502f7d2117b/lab/worker/main.blood#L76-L84)
-  if any text is cut off. Fibril checks access and the source file again before
+  [Blood worker](https://github.com/phren0logy/blood-fibril/blob/fe3362c51e1923b2cfe9f1c5dbe5c9b025319173/lab/worker/main.blood#L76-L87)
+  loads the model and checks the question and each distinct passage. If any
+  would be cut off, it rejects the whole request before inference. Otherwise
+  Affinity encodes the inputs and Avidity ranks the passages.
+  Fibril checks access and the source file again before
   showing results. Its ordinary word search does not start a model. For speed,
   Fibril now recommends a separate Rust program and keeps this one as a reference.
 

@@ -223,6 +223,33 @@ the limit and identical vectors for a complete query and its longer
 counterpart clipped by ordinary `encode`. These checks cover the producer.
 They exclude trained weights, worker adoption and timing.
 
+## Observed · Worker refusal before the first lookup
+
+The [Fibril worker](https://github.com/phren0logy/blood-fibril/blob/fe3362c51e1923b2cfe9f1c5dbe5c9b025319173/lab/worker/main.blood#L76-L87)
+now checks every distinct input before encoding the query. On Linux x86-64
+with Blood 0.0.26, the [process test](lab/worker_tests.blood) at blob
+`24c750b` ran its unchanged main against Affinity 6687516 with a synthetic
+loader and Avidity 425325b. Both the 1,846-byte passage case above and
+[Avidity's 482-byte query case](https://github.com/phren0logy/blood-avidity/blob/6b4ae577b70815bbca5757fafb8a316ed29f5d2e/lab/interop/joint/unicode.blood)
+exited 4 with empty stderr. Appending `[D] x` to the overflowing field
+instead gave exit 1 and `affinity.TokenError` in both roles. The exact-fit
+document allowed query lookup to reach the deliberately undersized table
+and fail with `affinity.MatrixError`. All five processes emitted no scores
+and left the fixture files unchanged. No trained weights or timing claims.
+
+To replay, use a disposable workspace with the worker and Avidity sources
+above as local members. Keep the worker's Scheduler grant to Affinity.
+Build the ordinary worker first for the corrupt projection check. In a
+separate disposable build, make the helper definitions through `toy_stack`
+in [stack_tests](affinity/stack_tests.blood) available to the library.
+In `LateCpu.load`, require each weight file to equal the bytes of `fixture`,
+retain the pinned tokenizer checks and substitute `toy_stack(1,0.0,1.0)?`
+for `pinned_stack`. Build `worker.main` and discard the modified sources.
+Use the [process test setup](#observed--projection-refusal-in-fibrils-optional-worker)
+with the pinned tokenizer at `.affinity-lab/tokenizer.json`, set
+`AFFINITY_LOOKUP_WORKER` to the absolute synthetic binary path and run
+`BLOOD_NO_VERDICT_CACHE=1 blood test --engine native -k 'worker preflight'`.
+
 ## Observed · Scalar projection
 
 Blood 0.0.26, [projection](affinity/projection.blood) blob
