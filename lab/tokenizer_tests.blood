@@ -127,6 +127,27 @@ test "pinned vocabulary distinguishes masked prefix from worker frame overflow" 
     }
 }
 
+test "shortening only the second passage lets the whole request pass preflight" {
+    provide { std.sys.Host } {
+        let model = LateCpu { stack: toy_stack(1,0.0,1.0)?, tokenizer: Late.load(pinned_vocabulary()?)? }
+        let symbols = std.text.repeat(std.text.from_scalar(0x1D160),455)
+        for second in ["move $symbols 1","move 1"] {
+            let frame = "move 1\np1 move\np2 $second\n"
+            assert frame.len() <= 4096
+            let .Some(q) = model.prepare_complete(.Query,"move 1")? else { assert false; return }
+            let .Some(a) = model.prepare_complete(.Document,"move")? else { assert false; return }
+            let b = model.prepare_complete(.Document,second)?
+            assert q.tokens.ids[0] == 248077 && a.tokens.ids[0] == 248078
+            if second == "move 1" {
+                let .Some(doc) = b else { assert false; return }
+                assert doc.tokens.ids[0] == 248078
+                assert doc.tokens.ids[1..] == q.tokens.ids[1..]
+                assert doc.tokens.positions == q.tokens.positions
+            } else { assert b is .None }
+        }
+    }
+}
+
 test "pinned vocabulary smoke" {
     provide { std.sys.Host } {
         let data = pinned_vocabulary()?

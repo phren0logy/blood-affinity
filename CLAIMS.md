@@ -290,6 +290,17 @@ document allowed query lookup to reach the deliberately undersized table
 and fail with `affinity.MatrixError`. All five processes emitted no scores
 and left the fixture files unchanged. No trained weights or timing claims.
 
+The [shorter retry](lab/tokenizer_tests.blood) over 507aa87 (probe blob
+`1ad6e6e2`, native Blood 0.0.26 #9278c48e) reused one synthetic encoder
+with the pinned tokenizer. After the second passage failed to fit, the
+caller supplied `move 1` in its place. The question and first passage
+passed both times. The shorter passage passed with the same content IDs
+and positions as the question and a distinct document marker. Removing
+the truncation check in a disposable copy failed the expected `.None`
+assertion. This checks preparation only. It does not exercise inference,
+ranking or an automatic retry. Use the [tokenizer setup](DESIGN.md#late-tokenizer-milestone)
+with `-k 'shortening only'`.
+
 To replay, use a disposable workspace with the worker and Avidity sources
 above as local members. Keep the worker's Scheduler grant to Affinity.
 Build the ordinary worker first for the corrupt projection check. In a

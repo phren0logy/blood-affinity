@@ -2,10 +2,10 @@
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/affinity.png">
-  <img src="docs/media/affinity.webp" width="960" alt="With invented vectors, the app scores pool hours 2 and towels 1 for ‘Where can I swim?’ A second search shows why Fibril stops before inference when the final 1 in ‘move … 1’ would be lost. You can retry word search on the full text.">
+  <img src="docs/media/affinity.webp" width="960" alt="Invented vectors give pool hours 2 and towels 1. For ‘move 1’, default word search sees the final digit. Fibril’s optional model worker returns no scores when passage B is too long. Shortening B to ‘move 1’ lets all three texts fit.">
 </picture>
 
-[Watch with sound (MP4, 25 seconds, 2.9 MB)](docs/media/affinity.mp4?raw=true)
+[Watch with sound (MP4, 25 seconds, 2.8 MB)](docs/media/affinity.mp4?raw=true)
 · [Follow the examples](#how-the-examples-work)
 
 Affinity runs a small language model on your own processor and turns text into
@@ -54,12 +54,16 @@ the model would see the same token IDs with or without that last digit.
 Both long texts [already exceed the token limit](CLAIMS.md#observed--how-many-ids-the-final-digit-costs)
 before the final digit. It matters because it changes the word search.
 
-Fibril’s optional Blood worker loads the model, then checks that the
-question and each distinct passage fit. If one is too long, the worker
-[stops before inference](CLAIMS.md#observed--worker-refusal-before-the-first-lookup),
-the step that computes vectors. It returns no scores. The app decides
-what to offer next. In Fibril you can explicitly retry word search on
-the full original text.
+Fibril uses **word search by default**. It can search the full text without
+a model. Its optional Blood worker loads the model and asks Affinity to
+check the question and each distinct passage before computing vectors.
+Passage A fits, but B is too long. The worker
+[returns no scores for either passage](CLAIMS.md#observed--worker-refusal-before-the-first-lookup).
+
+**Try a shorter input.** Keep the question and A unchanged. Supply just
+`move 1` for B in a new request. [All three texts now fit](CLAIMS.md#observed--worker-refusal-before-the-first-lookup).
+The film ends at this check. The worker never silently shortens your text
+or switches to word search. You can choose word search to keep the original.
 
 ## Try the embedding contract
 
