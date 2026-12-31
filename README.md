@@ -83,7 +83,7 @@ checkout, install it before offline checks without changing the host default.
 ```sh
 git clone https://github.com/phren0logy/blood-affinity.git &&
 cd blood-affinity &&
-blood toolchain install 0.0.27 &&
+blood toolchain install 0.0.29 &&
 blood --version &&
 blood pkg fetch &&
 git diff --exit-code HEAD -- package.lock &&
