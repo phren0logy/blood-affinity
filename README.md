@@ -1,19 +1,22 @@
 # Affinity
 
-Affinity turns text into lists of numbers on your computer. A search app
-can compare those numbers to find related ideas even when the words differ.
-For example, “Where can I swim?” can lead you to “The pool opens at six.”
+A search for “Where can I swim?” can find “The pool opens at six.”
+The two sentences share no words. **Affinity** turns each piece of text
+into a list of numbers, called a vector, on your computer. A search app
+can compare those vectors to find passages with a related meaning.
 
-Your app chooses the passages the reader may see and supplies the text
-and model files. Affinity runs the model locally on your CPU. Your app
-compares the lists of numbers (called **vectors**) and ranks the results.
+Your app chooses which passages the reader may see, supplies the text
+and model files, and ranks the results. Affinity runs the model on your CPU.
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/affinity.png">
-  <img src="docs/media/affinity.gif" width="960" alt="Affinity turns the question and two passages into numbers. The search app matches “Where can I swim?” with pool hours instead of a towel sale.">
+  <img src="docs/media/affinity.gif" width="960" alt="The app compares numbers from Affinity and picks the pool hours over the towel sale, even though neither note says “swim”.">
 </picture>
 
-[Open the GIF (15 seconds)](docs/media/affinity.gif?raw=true)
+[Open the 15-second GIF](docs/media/affinity.gif?raw=true)
+· [Still image](docs/media/affinity.png)
+· [Silent MP4](docs/media/affinity.mp4?raw=true)
+· [Animated WebP](docs/media/affinity.webp?raw=true)
 · [Follow the examples](#how-the-examples-work)
 
 Affinity is an experimental [Blood](https://github.com/anomalyco/blood)
@@ -30,7 +33,7 @@ for embeddings and needs no network connection or graphics card for inference.
 
 Imagine searching for **Where can I swim?** Your app supplies the question
 and two passages. Affinity turns pieces of each text into lists of numbers.
-The bars in the film illustrate the numbers. The table below uses
+The bars in the film represent invented values. The table below uses
 [invented vectors](DESIGN.md#shared-synthetic-examples) with
 two numbers each so you can check the arithmetic. The real model uses 128.
 
