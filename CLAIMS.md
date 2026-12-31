@@ -14,6 +14,18 @@ by Git blob follow.
 | [Matrix tests](affinity/lib_tests.blood) | `3f3009a4c23b43b4848003ecf40f0b38b577555c` |
 | [Embedding tests](affinity/embedding_tests.blood) | `b0f2516234f9fe4c94b2a59e7c948e0eb7b420e7` |
 
+## Observed · Pinned verification subprocesses
+
+On Linux with Blood 0.0.28 (#de7e0ab5) as the host default and 0.0.27
+(#b574eb11) pinned, `blood run workflow.main -- verify` at 055307d
+started under 0.0.27 but the nested frozen fetch expected 0.0.28.
+The [workflow](workflow/main.blood) now omits the launcher's internal
+`BLOOD_TOOLCHAIN_ACTIVE` recursion marker from each child environment.
+The same command passed all 110 uncached tests without changing the
+lock. In a disposable copy, substituting a 0.0.28 regex ref failed
+with exit 1 and left the altered lock untouched. Restoring the original
+lock restored verification. Recheck this launcher behavior on upgrades.
+
 ## Sampled · Blood 0.0.27 behavior
 
 Native Linux checks over 26dbdc8 used Blood 0.0.27 (#b574eb11).

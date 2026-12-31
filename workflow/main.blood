@@ -9,7 +9,9 @@ priv fn run(move args: Vec<str>) needs { std.sys.Process, std.sys.Env, std.sys.S
     let env: Vec<str> = ["BLOOD_NO_VERDICT_CACHE=1"]
     for entry in std.sys.Env.vars_bytes() {
         let key = entry.key.to_str() ?? { continue }
-        if key == "BLOOD_NO_VERDICT_CACHE" { continue }
+        // A fresh launcher must resolve workspace.blood even under blood run.
+        // The parent's recursion marker would skip that lookup.
+        if key == "BLOOD_TOOLCHAIN_ACTIVE" || key == "BLOOD_NO_VERDICT_CACHE" { continue }
         let value = entry.value.to_str() ?? { continue }
         env.push("$key=$value")
     }

@@ -104,13 +104,11 @@ See the [expected scores](DESIGN.md#shared-synthetic-examples).
 
 To run every check, use the [workflow](workflow/main.blood). It checks the
 locked dependency and both packages, runs all tests and looks for style problems.
-Build and launch it separately so child commands resolve the workspace pin
-even when the host default differs.
+Run it from the repository root. Each child command resolves the workspace
+pin even when the host default differs.
 
 ```sh
-mkdir -p .blood &&
-blood build workflow.main -o .blood/verify-pin &&
-.blood/verify-pin verify
+blood run workflow.main -- verify
 ```
 
 ## Opt-in CPU inference
