@@ -92,16 +92,16 @@ each request. No trained model or process cancellation is involved here.
 
 ## Proved · Document punctuation predicate
 
-On 2026-12-29 on beefmarchy, Blood Oath 0.7.4 proved and replayed
-[the live predicate](affinity/late.blood) at 01c0eaf (blob `9b7067af`)
+On 2026-12-30 on beefmarchy, Blood Oath 0.7.5 proved and replayed
+[the live predicate](affinity/late.blood) at f152ee5 (blob `9b7067af`)
 against the [reviewed policy](lab/oath/policy.blood). For every u64 ID
 it returns true exactly in 0–14, 25–31, 58–63 or 90–93 inclusive.
 The [replay instructions](lab/oath/README.md) include a counterexample
 at ID 15. Generation and replay both refuted the changed boundary.
 
-This covers the x86-64 Linux BIR 32 translation from Oath's embedded
-Blood 0.0.26 (`5e39bf1d`, image `ab760444`). The current Blood 0.0.27
-translation remains unverified. The proof does not certify native code, the
+This covers x86-64 Linux BIR 33 from Oath's embedded Blood 0.0.27
+(`635fdfc3`, image `9c5f3ea9`). The workspace also selects Blood 0.0.27
+(`b574eb11`). The proof does not certify native code, the
 mapping of bytes to token IDs, the vocabulary or the full tokenizer.
 
 ## Observed · Token matrix element count
@@ -117,9 +117,18 @@ no allocation of matrix storage.
 | either empty axis is rejected | (0, 128), (1, 0) and (0, 0) return None |
 | the largest count fits but the next power of two is rejected | MAX × 1 succeeds, 2³² × 2³² and MAX × 2 return None |
 
-These seven examples cover selected boundaries. No exhaustive exploration
-or formal proof has been run. Byte size, allocation limits and data length
-remain unchecked by this helper.
+These seven examples cover selected boundaries. Byte size, allocation
+limits and data length remain unchecked by this helper.
+
+## Inconclusive · Matrix and index safety
+
+At f152ee5 the [Oath 0.7.5 safety checks](lab/oath/README.md#matrix-and-index-checks)
+returned `UNKNOWN` on all seven targets. The checker could not model
+`checked_mul` in `element_count`, the call to `row_slice` in `Matrix.row`,
+or the slice operations inside `row_slice`. Validation, position selection,
+token lookup and projection also contain unmodeled operations. The tests
+below remain sampled evidence. No numerical or index proof follows from
+the punctuation result.
 
 ## Observed · Checked storage and embedding interchange
 

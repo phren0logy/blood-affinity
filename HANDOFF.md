@@ -1,7 +1,7 @@
 # Affinity restart handoff
 
-Last verified main revision was `8d5f394dc3185733bd21450fbc0365c0c2d370c0`
-on default Blood 0.0.27 (#b574eb11). Frozen fetch, check, 110 uncached
+Last verified source revision was `f152ee5f580e0800b4970e693f0b3201d997ab57`
+on pinned Blood 0.0.27 (#b574eb11). Frozen fetch, check, 110 uncached
 tests, lint and both Bandage scans passed. The optional native tokenizer
 probe passed and forced newer composition failed the intended assertion.
 See [evidence](CLAIMS.md#observed--worker-text-and-source-ranges).
@@ -13,8 +13,9 @@ Avidity owns ranking and display retry. No API or pin change is pending.
 
 ## Open checks
 
-- Oath 0.7.4 covers embedded Blood 0.0.26 BIR 32. Current BIR 33 remains
-  unproved. Keep the current compiler.
+- Oath 0.7.5 proved and replayed the punctuation predicate on Blood
+  0.0.27 BIR 33. The [matrix and index checks](lab/oath/README.md#matrix-and-index-checks)
+  remain inconclusive. No workspace or shared tool change is needed.
 - The 9B boundary comparison still has a layer discrepancy. Keep model
   parity claims scoped to [recorded cases](CLAIMS.md). No GPU path ships.
 - No unfinished source changes or active Affinity delegates at shutdown.
