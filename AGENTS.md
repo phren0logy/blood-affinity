@@ -20,7 +20,7 @@ For this workspace read [the project guidance](.agents/skills/affinity-blood/SKI
 
 This is a Blood workspace (`workspace.blood` lists member packages).
 Run `blood guide` for syntax/laws, `blood guide std` for typed stdlib signatures, and `blood guide list` for all topics.
-Run `blood check` and `blood test` after edits (both auto-sync disk).
+Run `blood check` and `blood test` after implementation edits (both auto-sync disk).
 
 ## Affinity workflow
 
@@ -40,7 +40,7 @@ Avidity owns ranking. Use invented data and disposable fixtures. Keep weights,
 real inputs and large outputs out of Git, normal tests and diagnostics.
 Require independent numerical evidence before claiming model parity.
 
-Run [the pinned verification workflow](README.md#verification) from the root before finishing.
+Run [the pinned verification workflow](README.md#verification) from the root before finishing implementation work.
 It performs a frozen fetch, check, uncached tests and lint. Affinity ships
 a library. Add build steps for any future binaries. Update [CLAIMS.md](CLAIMS.md)
 when changing guarantees or their evidence.
@@ -159,3 +159,12 @@ implementation changes and at verified handoff. Share the actual caller
 and a failure example, agree on the simplest contract and assign one owner
 per change. Exercise shared behavior across repositories. Delete obsolete
 adapters and avoid acknowledgement loops.
+
+## Documentation and skills
+
+For ordinary prose and skill instructions alone, skip implementation
+checks, clean builds and test suites. Review changed commands, paths and
+claims against their sources. Keep documentation-specific checks.
+Treat executable examples, generated inputs, dependencies and changes
+to how checks run according to the behavior they affect. For mixed edits,
+apply the implementation rules to the affected code.
