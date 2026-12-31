@@ -13,7 +13,7 @@ Affinity processes only the text or pieces a caller supplies, with explicit
 model inputs. It returns token vectors and encoder metadata. It has no
 vault discovery, Markdown writer, MCP server or user-facing search command.
 The [workflow](../workflow/main.blood) accepts only `verify`. Run
-`blood run workflow.main -- verify` from the workspace. An unexpected
+[the pinned verification workflow](../README.md#verification) from the workspace. An unexpected
 argument returns 2 and prints usage to stderr without echoing the argument or
 launching verification. Lab entries use invented data and opt-in assets.
 Keep generation and mutation drills in disposable source checkouts.
@@ -74,8 +74,8 @@ a caller needs it.
   to stdout and diagnostics to stderr. Document nonzero exits for refusal,
   partial work and uncertain outcomes separately from usage errors.
 - Follow the [compiler update procedure](../AGENTS.md#affinity-workflow)
-  during coordinated upgrades. Use the newest official Blood release including
-  prereleases as the unpinned default. Use the installed compiler's skill. A project skill grants no access.
+  only for explicit upgrades. Follow the workspace pin and use its installed
+  release skill. A project skill grants no access.
   Link this guide, state scope and approval steps, and show tested commands
   including a refusal and recovery. Call the existing interface.
 - For a real MCP client, evaluate `mcp` and `mcp.stdio` first. Enforce

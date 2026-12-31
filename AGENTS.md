@@ -1,5 +1,11 @@
-At task start and after a handoff, run `blood --version` in the target
-workspace. Read the matching release's `share/skill/SKILL.md` first.
+At task start, after handoff and when switching workspaces, run
+`blood --version` in the target workspace. The local `workspace.blood`
+pin is authoritative. Stop on a mismatch. Never override the compiler
+or change the host default. On a trusted POSIX checkout, if the pinned
+release is missing, run `blood toolchain install 0.0.27` or use
+`BLOOD_TOOLCHAIN_AUTO=1 blood --version` once before offline checks.
+Confirm the version again without overrides.
+Read the matching release’s `share/skill/SKILL.md` first.
 For managed installs use `~/.blood/toolchains/v<version>/share/skill/`.
 For standalone installs use the release directory. Check the skill's
 `.version` before relying on it, including under `~/.blood/default`.
@@ -34,7 +40,7 @@ Avidity owns ranking. Use invented data and disposable fixtures. Keep weights,
 real inputs and large outputs out of Git, normal tests and diagnostics.
 Require independent numerical evidence before claiming model parity.
 
-Run `blood run workflow.main -- verify` from the root before finishing.
+Run [the pinned verification workflow](README.md#verification) from the root before finishing.
 It performs a frozen fetch, check, uncached tests and lint. Affinity ships
 a library. Add build steps for any future binaries. Update [CLAIMS.md](CLAIMS.md)
 when changing guarantees or their evidence.
@@ -52,16 +58,11 @@ linked MP4 for picture and original sound. Commit and push verified updates
 promptly, compare the files downloaded from GitHub byte for byte with the
 local copies, and share both the README and direct MP4 links.
 
-The upgrade coordinator checks [official Blood releases](https://github.com/anomalyco/blood/releases)
-including prereleases and runs `blood update --check`. As coordinator, install the newest
-published release and make it the default. Check `blood toolchain list`
-and `blood --version` in each workspace. Verify without compiler overrides.
-Keep manifests unpinned and avoid branch snapshots. Document the reason
-and removal condition for any exceptional compiler hold. Keep dependency
-locks and proof evidence. Record incompatible Oath checks as gaps and
-continue with current Blood.
-
-Start projects with `blood new`. Remove generated compiler pins. Keep these conventions in AGENTS.md.
+Change pins only for an explicitly requested upgrade. One coordinator
+reviews `blood guide upgrading`, installs the selected release without
+changing the default, updates workspace pins and reviews lock changes.
+Reload the matching skill and rerun verification in each workspace.
+Keep proof evidence and record incompatible Oath checks as gaps.
 
 ## Shared project guidance
 

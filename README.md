@@ -74,13 +74,14 @@ travels with them. You can check it on your computer without model files.
 To build Affinity or a program that uses it, follow Blood's
 [setup steps](https://github.com/anomalyco/blood#get-started).
 Linux needs Clang 16 or later. On macOS, install the Xcode Command Line
-Tools. Check `blood --version` and use the newest
-[official release](https://github.com/anomalyco/blood/releases), including
-prereleases, as your default.
+Tools. Use the compiler pinned in `workspace.blood`. On a trusted POSIX
+checkout, install it before offline checks without changing the host default.
 
 ```sh
 git clone https://github.com/phren0logy/blood-affinity.git &&
 cd blood-affinity &&
+blood toolchain install 0.0.27 &&
+blood --version &&
 blood pkg fetch &&
 git diff --exit-code HEAD -- package.lock &&
 blood pkg fetch --frozen &&
@@ -99,11 +100,17 @@ word as the model sees it. This checks the format without running a model.
 Avidity, a separate ranking library, checks the same examples from its side.
 See the [expected scores](DESIGN.md#shared-synthetic-examples).
 
+## Verification
+
 To run every check, use the [workflow](workflow/main.blood). It checks the
 locked dependency and both packages, runs all tests and looks for style problems.
+Build and launch it separately so child commands resolve the workspace pin
+even when the host default differs.
 
 ```sh
-blood run workflow.main -- verify
+mkdir -p .blood &&
+blood build workflow.main -o .blood/verify-pin &&
+.blood/verify-pin verify
 ```
 
 ## Opt-in CPU inference

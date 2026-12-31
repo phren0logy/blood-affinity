@@ -1,7 +1,7 @@
 # Claims and evidence
 
-Use the [current release](AGENTS.md#affinity-workflow) and run
-`blood run workflow.main -- verify`. The unpinned workspace was checked
+Use the [pinned release](AGENTS.md#affinity-workflow) and run
+[the pinned verification workflow](README.md#verification). The then-unpinned workspace was checked
 on 2026-12-29 with the default Blood 0.0.27 (#b574eb11) and first-party
 regex locked in [package.lock](package.lock). Compiler versions below
 identify the runs that produced the evidence. Local source revisions

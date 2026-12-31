@@ -25,8 +25,8 @@ Avidity owns ranking and display retry. No API or pin change is pending.
 
 1. Check `git status -sb` and `git log -2 --oneline`. This handoff follows
    the tested revision. Read [AGENTS.md](AGENTS.md) and [DESIGN.md](DESIGN.md).
-2. Check published releases, `blood update --check`, `blood toolchain list`
-   and `blood --version`. Follow the upgrade guide if the release changed.
-3. Run `blood run workflow.main -- verify` from the root. The normal suite
+2. Confirm `blood --version` matches `workspace.blood` and load the matching
+   installed skill as described in [AGENTS.md](AGENTS.md).
+3. Run [the pinned verification workflow](README.md#verification) from the root. The normal suite
    needs no weights. Use only disposable fixtures for optional probes.
    Do not restart model, GPU or live desktop trials automatically.
