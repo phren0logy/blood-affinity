@@ -1,19 +1,19 @@
 # Affinity
 
-Affinity turns pieces of text into lists of numbers called **vectors**.
-A search app can compare those vectors to match “Where can I swim?” with
-“The pool opens at six.” The question and answer share no words.
+Affinity turns text into lists of numbers on your computer. A search app
+can compare those numbers to find related ideas even when the words differ.
+For example, “Where can I swim?” can lead you to “The pool opens at six.”
 
 Your app chooses the passages the reader may see and supplies the text
 and model files. Affinity runs the model locally on your CPU. Your app
-compares the vectors and ranks the results.
+compares the lists of numbers (called **vectors**) and ranks the results.
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/affinity.png">
-  <img src="docs/media/affinity.gif" width="896" alt="Example vectors favor pool hours over towels. Fibril’s model worker stops when one passage is too long and can proceed once it fits.">
+  <img src="docs/media/affinity.gif" width="960" alt="Affinity turns the question and two passages into numbers. The search app matches “Where can I swim?” with pool hours instead of a towel sale.">
 </picture>
 
-[Open the GIF (25 seconds)](docs/media/affinity.gif?raw=true)
+[Open the GIF (15 seconds)](docs/media/affinity.gif?raw=true)
 · [Follow the examples](#how-the-examples-work)
 
 Affinity is an experimental [Blood](https://github.com/anomalyco/blood)
@@ -30,7 +30,8 @@ for embeddings and needs no network connection or graphics card for inference.
 
 Imagine searching for **Where can I swim?** Your app supplies the question
 and two passages. Affinity turns pieces of each text into lists of numbers.
-The film uses [invented vectors](DESIGN.md#shared-synthetic-examples) with
+The bars in the film illustrate the numbers. The table below uses
+[invented vectors](DESIGN.md#shared-synthetic-examples) with
 two numbers each so you can check the arithmetic. The real model uses 128.
 
 | Text | Example vectors | Best matches for the two question vectors |
@@ -61,8 +62,8 @@ Passage A fits, but B is too long. The worker
 
 **Try a shorter input.** Keep the question and A unchanged. Supply just
 `move 1` for B in a new request. [All three texts now fit](CLAIMS.md#observed--worker-refusal-before-the-first-lookup).
-The film ends at this check. The worker never silently shortens your text
-or switches to word search. You can choose word search to keep the original.
+The worker never silently shortens your text or switches to word search.
+You can choose word search to keep the original.
 
 ## Try the embedding contract
 
