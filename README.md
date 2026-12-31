@@ -1,25 +1,24 @@
 # Affinity
 
+Affinity turns pieces of text into lists of numbers called **vectors**.
+A search app can compare those vectors to match “Where can I swim?” with
+“The pool opens at six.” The question and answer share no words.
+
+Your app chooses the passages the reader may see and supplies the text
+and model files. Affinity runs the model locally on your CPU. Your app
+compares the vectors and ranks the results.
+
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/affinity.png">
-  <img src="docs/media/affinity.webp" width="960" alt="Invented vectors give pool hours 2 and towels 1. For ‘move 1’, default word search sees the final digit. Fibril’s optional model worker returns no scores when passage B is too long. Shortening B to ‘move 1’ lets all three texts fit.">
+  <img src="docs/media/affinity.gif" width="896" alt="Example vectors favor pool hours over towels. Fibril’s model worker stops when one passage is too long and can proceed once it fits.">
 </picture>
 
-[Watch with sound (MP4, 25 seconds, 2.8 MB)](docs/media/affinity.mp4?raw=true)
+[Open the GIF (25 seconds)](docs/media/affinity.gif?raw=true)
 · [Follow the examples](#how-the-examples-work)
 
-Affinity runs a small language model on your own processor and turns text into
-**vectors**, lists of numbers that represent its meaning. Another program can
-compare the vectors of a question and a passage to judge how well they match.
-
-It is an experimental library for programmers using
-[Blood](https://github.com/anomalyco/blood), an early-stage programming
-language. Your program supplies the text and model files. Affinity runs
-locally without network access. It does not generate text or rank results.
-
-It supports one public model for this,
-[Perplexity Late 0.6B](https://huggingface.co/perplexity-ai/pplx-embed-v2-late-0.6b).
-It needs no graphics card.
+Affinity is an experimental [Blood](https://github.com/anomalyco/blood)
+library. It supports [Perplexity Late 0.6B](https://huggingface.co/perplexity-ai/pplx-embed-v2-late-0.6b)
+for embeddings and needs no network connection or graphics card for inference.
 
 | To do this | You need |
 | --- | --- |
